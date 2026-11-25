@@ -136,5 +136,71 @@ class LogFormatTests(unittest.TestCase):
         self.assertEqual([r.error for r in records], [None, "invalid_format", None])
 
 
+HADOOP_TRACE = (
+    b"2015-10-18 18:10:55,202 WARN [LeaseRenewer:msrabi@msra-sa-41:9000] org.apache.hadoop.hdfs.LeaseRenewer: "
+    b"Failed to renew lease\n"
+    b"java.net.NoRouteToHostException: No route to host: no further information\n"
+    b"\tat sun.nio.ch.SocketChannelImpl.checkConnect(Native Method)\n"
+    b"Caused by: java.net.ConnectException: Connection refused\n"
+    b"\t... 12 more\n"
+    b"2015-10-18 18:10:56,000 INFO [main] org.apache.hadoop.mapred.Task: Task done\n"
+)
+
+
+class ContinuationTests(unittest.TestCase):
+    def records(self, data, key="hadoop"):
+        import io
+
+        return list(iter_records(io.BytesIO(data), version=BY_KEY[key].version))
+
+    def test_stack_trace_lines_become_events_of_their_header(self):
+        from app.parsers.formats import is_continuation
+
+        records = self.records(HADOOP_TRACE)
+        self.assertEqual([r.error for r in records], [None] * 6)
+        header, *trace, after = records
+        self.assertEqual([is_continuation(r) for r in records], [False, True, True, True, True, False])
+        for line in trace:
+            self.assertEqual(
+                (line.timestamp, line.host, line.service, line.severity),
+                (header.timestamp, header.host, header.service, header.severity),
+            )
+            self.assertEqual(line.attributes["continuation_of_line"], "1")  # chains point at the header
+        self.assertEqual(trace[1].message, "at sun.nio.ch.SocketChannelImpl.checkConnect(Native Method)")
+        self.assertIsNone(trace[0].label)
+
+    def test_a_continuation_needs_a_valid_line_above_and_a_java_format(self):
+        trace = b"\tat sun.nio.ch.SocketChannelImpl.checkConnect(Native Method)\n"
+        self.assertEqual(self.records(trace)[0].error, "invalid_format")  # no header above
+        self.assertEqual(self.records(b"garbage line\n" + trace)[1].error, "invalid_format")
+        hdfs_header = b"081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 terminating\n"
+        self.assertEqual(
+            self.records(hdfs_header + trace, "hdfs")[1].error, "invalid_format"
+        )  # HDFS has none
+
+    def test_detection_accepts_trace_heavy_files_but_needs_headers(self):
+        heavy = [HADOOP_TRACE.splitlines(keepends=True)[0]] + [b"\tat a.b.C.d(C.java:1)\n"] * 18
+        self.assertEqual(detect(heavy), BY_KEY["hadoop"])
+        self.assertIsNone(detect([b"\tat a.b.C.d(C.java:1)\n"] * 30))  # traces alone prove nothing
+        lone = [HADOOP_TRACE.splitlines(keepends=True)[0]] + [b"\tat a.b.C.d(C.java:1)\n"] * 40
+        self.assertIsNone(detect(lone))  # one header in 41 lines is too little evidence
+
+    def test_an_import_batch_never_ends_inside_a_stack_trace(self):
+        import io
+        from types import SimpleNamespace
+
+        from app.services.bgl_ingestion import read_batch
+
+        stream = io.BytesIO(HADOOP_TRACE)
+        artifact = SimpleNamespace(checkpoint_line=0, checkpoint_byte=0)
+        first = read_batch(stream, artifact, 2, BY_KEY["hadoop"].version)
+        self.assertEqual([r.line_number for r in first], [1, 2, 3, 4, 5])  # the trace finishes the batch
+        artifact = SimpleNamespace(
+            checkpoint_line=5, checkpoint_byte=first[-1].byte_offset + len(first[-1].raw)
+        )
+        second = read_batch(stream, artifact, 2, BY_KEY["hadoop"].version)
+        self.assertEqual([(r.line_number, r.error) for r in second], [(6, None)])
+
+
 if __name__ == "__main__":
     unittest.main()

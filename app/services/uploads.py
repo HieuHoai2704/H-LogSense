@@ -293,10 +293,13 @@ def normalize_lines(lines, normalized, mapping):
     fmt, lines = recognise(lines)
     valid = malformed = total_bytes = 0
     digest = hashlib.sha256()
+    previous = None
     with normalized.open("xb") as output, mapping.open("x", encoding="utf-8", newline="\n") as rows:
         for number, (raw, reference) in enumerate(lines, 1):
             check_encoding(raw)
-            if parse_line(raw, number, total_bytes, fmt.version).error is None:
+            record = parse_line(raw, number, total_bytes, fmt.version, previous)
+            previous = record if record.error is None else None
+            if record.error is None:
                 valid += 1
             else:
                 malformed += 1

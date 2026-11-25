@@ -20,7 +20,7 @@ from app.models import (
     SourceArtifact,
 )
 from app.parsers.bgl import VERSION
-from app.parsers.formats import VERSIONS, family, iter_records
+from app.parsers.formats import VERSIONS, family, is_continuation, iter_records
 
 
 class ImportBusyError(RuntimeError):
@@ -181,8 +181,14 @@ def start_import(engine, dataset_id, member, checksum, size, parser_version=VERS
         return artifact.id, artifact.parser_version, job.id
 
 
+MAX_TAIL = 5000  # continuation lines a batch may add after ``count`` to finish a stack trace
+
+
 def read_batch(stream, artifact, count, parser_version):
-    """Up to ``count`` records after the artifact's checkpoint, at most MAX_BATCH_BYTES (at least one)."""
+    """Up to ``count`` records after the artifact's checkpoint, at most MAX_BATCH_BYTES (at least one).
+
+    A batch never ends inside a multi-line record: continuation lines need their header line, which the
+    next batch could not see, so up to MAX_TAIL of them are added after the limits."""
     stream.seek(artifact.checkpoint_byte)
     iterator = iter_records(
         stream,
@@ -191,8 +197,9 @@ def read_batch(stream, artifact, count, parser_version):
         version=parser_version,
     )
     records, batch_bytes = [], 0
-    for record in islice(iterator, count):
-        if records and batch_bytes + len(record.raw) > MAX_BATCH_BYTES:
+    for record in islice(iterator, count + MAX_TAIL):
+        full = len(records) >= count or (records and batch_bytes + len(record.raw) > MAX_BATCH_BYTES)
+        if full and not is_continuation(record):
             break
         records.append(record)
         batch_bytes += len(record.raw)

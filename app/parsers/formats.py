@@ -8,6 +8,11 @@ time zone (the others). Wall clocks are stored as UTC and marked ``wall_clock_as
 
 Host: detectors compare windows per host. Formats without a host field use, in order, the first IPv4
 address in the line, the component, then the format name, so every event belongs to one entity.
+
+Continuation lines: Java logs (Hadoop, Spark, Zookeeper) write a stack trace below a header line
+("\tat ...", "Caused by: ...", "java.net.SomeException: ..."). Such a line, directly after a valid line,
+becomes its own event with the header's time, host, component and level, and records the header's line
+number. It is never accepted without a header above it.
 """
 
 from collections.abc import Callable, Iterable, Iterator
@@ -50,6 +55,12 @@ class LogFormat:
     pattern: re.Pattern[str]
     build: Callable[[re.Match[str]], dict[str, Any]]
     member: str  # archive member name of an uploaded file
+    continuation: re.Pattern[str] | None = None  # lines that continue the record above (stack traces)
+
+
+JAVA_CONTINUATION = re.compile(
+    r"(?:\s|Caused by: |\.\.\. \d+ more|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+(?:Exception|Error)\b)"
+)
 
 
 def wall(text: str, layout: str) -> datetime:
@@ -234,6 +245,7 @@ FORMATS: tuple[LogFormat, ...] = (
         re.compile(r"(\d{2}/\d{2}/\d{2}) (\d{2}:\d{2}:\d{2}) ([A-Z]+) ([^:\s]+): ?(.*)"),
         _spark,
         "spark.log",
+        JAVA_CONTINUATION,
     ),
     LogFormat(
         "zookeeper",
@@ -244,6 +256,7 @@ FORMATS: tuple[LogFormat, ...] = (
         ),
         _zookeeper,
         "zookeeper.log",
+        JAVA_CONTINUATION,
     ),
     LogFormat(
         "hadoop",
@@ -252,6 +265,7 @@ FORMATS: tuple[LogFormat, ...] = (
         re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}),(\d{3}) ([A-Z]+) \[(.*?)\] ([^:\s]+): ?(.*)"),
         _hadoop,
         "hadoop.log",
+        JAVA_CONTINUATION,
     ),
     LogFormat(
         "openstack",
@@ -324,7 +338,38 @@ def from_bgl(record: bgl.BGLRecord) -> LogRecord:
     )
 
 
-def parse_line(raw: bytes, line_number: int, byte_offset: int, version: str = bgl.VERSION) -> LogRecord:
+def is_continuation(record: LogRecord) -> bool:
+    return bool(record.attributes and "continuation_of_line" in record.attributes)
+
+
+def continued(record: LogRecord, text: str, previous: LogRecord) -> LogRecord:
+    """A stack-trace line as its own event, dated and placed like the header line above it."""
+    attributes = previous.attributes or {}
+    return replace(
+        record,
+        timestamp=previous.timestamp,
+        raw_timestamp=previous.raw_timestamp,
+        host=previous.host,
+        service=previous.service,
+        severity=previous.severity,
+        message=text.strip(),
+        attributes={
+            "format": attributes.get("format", ""),
+            "timestamp_policy": attributes.get("timestamp_policy", ""),
+            "continuation_of_line": attributes.get("continuation_of_line", str(previous.line_number)),
+        },
+    )
+
+
+def parse_line(
+    raw: bytes,
+    line_number: int,
+    byte_offset: int,
+    version: str = bgl.VERSION,
+    previous: LogRecord | None = None,
+) -> LogRecord:
+    """One physical line. ``previous`` is the record of the line above when that line was valid: it
+    lets a format with continuation lines attach a stack-trace line to its header."""
     if version in bgl.VERSIONS:
         return from_bgl(bgl.parse_line(raw, line_number, byte_offset, version))
     fmt = BY_VERSION.get(version)
@@ -343,6 +388,14 @@ def parse_line(raw: bytes, line_number: int, byte_offset: int, version: str = bg
         return replace(failed, error="invalid_line_break")
     match = fmt.pattern.fullmatch(text)
     if match is None:
+        if (
+            fmt.continuation is not None
+            and previous is not None
+            and previous.error is None
+            and text.strip()
+            and fmt.continuation.match(text)
+        ):
+            return continued(failed, text, previous)
         return replace(failed, error="invalid_format")
     try:
         fields = fmt.build(match)
@@ -362,27 +415,35 @@ def iter_records(
     stream: BinaryIO, *, first_line: int = 1, byte_offset: int = 0, version: str = bgl.VERSION
 ) -> Iterator[LogRecord]:
     """Bounded physical lines of one format; offsets are relative to the uncompressed member."""
-    line, offset = first_line, byte_offset
+    line, offset, previous = first_line, byte_offset, None
     while True:
         raw = stream.readline(MAX_LINE_BYTES + 1)
         if not raw:
             return
-        yield parse_line(raw, line, offset, version)
+        record = parse_line(raw, line, offset, version, previous)
+        previous = record if record.error is None else None
+        yield record
         offset += len(raw)
         line += 1
 
 
 def detect(lines: Iterable[bytes]) -> LogFormat | None:
-    """The known format that parses most of the first non-empty lines (at least half), or None."""
+    """The known format that parses most of the first non-empty lines (at least half), or None.
+
+    Continuation lines count as parsed, but at least one line in twenty must be a header of the format."""
     sample = [raw for raw in lines if raw.strip()][:DETECT_SAMPLE]
     if not sample:
         return None
     best, best_share = None, 0.0
     for fmt in (BGL, *FORMATS):
-        valid = sum(
-            parse_line(raw, number, 0, fmt.version).error is None for number, raw in enumerate(sample, 1)
-        )
+        valid = headers = 0
+        previous = None
+        for number, raw in enumerate(sample, 1):
+            record = parse_line(raw, number, 0, fmt.version, previous)
+            previous = record if record.error is None else None
+            valid += record.error is None
+            headers += record.error is None and not is_continuation(record)
         share = valid / len(sample)
-        if share > best_share:
+        if headers and headers * 20 >= len(sample) and share > best_share:
             best, best_share = fmt, share
     return best if best_share >= DETECT_MINIMUM else None
