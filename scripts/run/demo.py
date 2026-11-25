@@ -318,35 +318,49 @@ def main(argv=None):
     raise SystemExit(launch(environment))
 
 
+# The two background workers the demo runs next to the app: queued detector runs and schedules, and
+# uploaded log files (one folder analysis queues several of them).
+WORKERS = (
+    ("job worker", "scripts.run.worker", "worker.log"),
+    ("ingestion worker", "scripts.run.ingestion_worker", "ingestion.log"),
+)
+
+
 def launch(environment):
-    """Start the job worker and the app; stop the worker when the app stops. A second launch while the
-    app runs only reopens the browser: the first launch owns the worker."""
+    """Start the workers and the app; stop the workers when the app stops. A second launch while the
+    app runs only reopens the browser: the first launch owns the workers."""
     from app.workbench.__main__ import running_instance
 
     if running_instance(Path.home() / ".h-logsen"):
         say("H-logsen is already running; opening it in the browser")
         return subprocess.run([sys.executable, "-m", "app.workbench"], env=environment).returncode
-    log = STATE / "worker.log"
-    say(f"starting the job worker (log: {log})")
-    with open(log, "ab") as output:
-        worker = subprocess.Popen(
-            [sys.executable, "-m", "scripts.run.worker"],
-            cwd=REPO_ROOT,
-            env=environment,
-            stdout=output,
-            stderr=subprocess.STDOUT,
-        )
-    say("opening H-logsen in the browser (Ctrl+C stops the server and the worker; MySQL keeps running)")
+    workers = []
+    for label, module, name in WORKERS:
+        log = STATE / name
+        say(f"starting the {label} (log: {log})")
+        with open(log, "ab") as output:
+            workers.append(
+                subprocess.Popen(
+                    [sys.executable, "-m", module],
+                    cwd=REPO_ROOT,
+                    env=environment,
+                    stdout=output,
+                    stderr=subprocess.STDOUT,
+                )
+            )
+    say("opening H-logsen in the browser (Ctrl+C stops the server and the workers; MySQL keeps running)")
     try:
         return subprocess.run([sys.executable, "-m", "app.workbench"], env=environment).returncode
     except KeyboardInterrupt:
         return 0
     finally:
-        worker.terminate()
-        try:
-            worker.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            worker.kill()
+        for worker in workers:
+            worker.terminate()
+        for worker in workers:
+            try:
+                worker.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                worker.kill()
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""The demo command starts the job worker next to the app and stops it with the app (no Docker here)."""
+"""The demo command starts the job and ingestion workers next to the app and stops them with it (no Docker)."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,19 +26,26 @@ class DemoLaunchTests(unittest.TestCase):
             code = demo.launch({"DATABASE_URL": "mysql+pymysql://demo"})
         return code, popen, run, worker
 
-    def test_worker_runs_while_the_app_runs_and_stops_with_it(self):
+    def test_workers_run_while_the_app_runs_and_stop_with_it(self):
         code, popen, run, worker = self.launch()
         self.assertEqual(code, 0)
-        self.assertEqual(popen.call_args.args[0][1:], ["-m", "scripts.run.worker"])
-        self.assertEqual(popen.call_args.kwargs["env"], {"DATABASE_URL": "mysql+pymysql://demo"})
+        modules = [call.args[0][1:] for call in popen.call_args_list]
+        self.assertEqual(modules, [["-m", "scripts.run.worker"], ["-m", "scripts.run.ingestion_worker"]])
+        for call in popen.call_args_list:
+            self.assertEqual(call.kwargs["env"], {"DATABASE_URL": "mysql+pymysql://demo"})
         self.assertEqual(run.call_args.args[0][1:], ["-m", "app.workbench"])
-        worker.terminate.assert_called_once()
-        worker.wait.assert_called_once()
+        self.assertEqual(worker.terminate.call_count, 2)
+        self.assertEqual(worker.wait.call_count, 2)
 
-    def test_ctrl_c_still_stops_the_worker(self):
+    def test_each_worker_writes_its_own_log(self):
+        self.launch()
+        self.assertTrue((demo.STATE / "worker.log").exists())
+        self.assertTrue((demo.STATE / "ingestion.log").exists())
+
+    def test_ctrl_c_still_stops_the_workers(self):
         code, _popen, _run, worker = self.launch(app=KeyboardInterrupt())
         self.assertEqual(code, 0)
-        worker.terminate.assert_called_once()
+        self.assertEqual(worker.terminate.call_count, 2)
 
     def test_a_second_launch_only_reopens_the_browser(self):
         code, popen, run, _worker = self.launch(running="http://127.0.0.1:1/#workbench=token")
