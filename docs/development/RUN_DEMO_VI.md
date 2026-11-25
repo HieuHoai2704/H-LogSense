@@ -114,7 +114,10 @@ python -m scripts.run.worker
   - **Bộ dữ liệu → Phân tích thư mục dữ liệu**: chọn một thư mục trong `data/demo/` (ví dụ `HDFS-hadoop`
     hoặc `BGL-supercomputer`), bấm **Phân tích thư mục**. App tự nhận dạng định dạng (10 định dạng Loghub),
     tạo bộ dữ liệu, nhập từng tệp, chạy detector luật và Isolation Forest, rồi hiện nút **Mở trang điều tra
-    bất thường**. Thư mục HDFS, Zookeeper, Apache mất vài giây; BGL 100.000 dòng mất khoảng 1 phút.
+    bất thường**. Các thư mục có sẵn (cắt từ dữ liệu Loghub công khai, xem `data/demo/README.txt`):
+    `HDFS-hadoop` (khoảng 5 giây), `OpenStack-cloud` (lỗi máy ảo được cố ý gây ra, khoảng 8 giây),
+    `Apache-web-server` và `Hadoop-network-disconnection` (lỗi mất mạng, có stack trace Java; khoảng
+    16 giây), `Zookeeper` (khoảng 18 giây), `BGL-supercomputer` (100.000 dòng, khoảng 1 phút).
   - **Danh mục Loghub** (đọc trực tiếp từ Zenodo API, cần mạng).
 - **Dự án** (biểu tượng thư mục): mở một thư mục, bấm tệp `.csv`, `.jsonl` hoặc `.parquet` để dùng
   **Phân tích tệp dữ liệu**.

@@ -423,9 +423,21 @@ cover less than 12 hours are analysed with 1-minute windows; a log longer than a
 latest 365 days; a log too short to split into training, validation and test periods is reported as such.
 If no file of a folder is accepted, the empty dataset is removed again.
 
-Ready-made demo folders, cut from public Loghub data, are in `data/demo/` (not in Git): `BGL-supercomputer`
-(two files, 100,000 lines, about one minute), `HDFS-hadoop`, `Zookeeper` and `Apache-web-server` (2,000 lines
-each, a few seconds). `data/demo/README.txt` lists their sources.
+In the Java formats (Hadoop, Spark, Zookeeper) a stack-trace line (`\tat ...`, `Caused by: ...`) directly
+below a log line is kept as its own event with that line's time, host and level; an import batch never ends
+inside a stack trace.
+
+Ready-made demo folders, cut from public Loghub data (archives checked against the Zenodo MD5 checksums), are in
+`data/demo/` (not in Git); `data/demo/README.txt` lists their sources:
+
+| Folder | Content | Time to analyse |
+| --- | --- | --- |
+| `HDFS-hadoop` | Loghub HDFS 2k sample, 2,000 lines | about 5 s |
+| `OpenStack-cloud` | `openstack_abnormal.log`, 18,434 lines over 2 hours with injected VM failures | about 8 s |
+| `Apache-web-server` | complete Apache error log, 56,482 lines over 264 days | about 16 s |
+| `Hadoop-network-disconnection` | a WordCount run with an injected network failure, 19 container logs, about 100,000 lines with stack traces | about 16 s |
+| `Zookeeper` | complete Zookeeper log, 74,380 lines over 27 days | about 18 s |
+| `BGL-supercomputer` | BGL lines 60,001–160,000, two files | about 55 s |
 
 Other actions on the page:
 
@@ -499,8 +511,8 @@ The full reference for these views is the [workbench guide](docs/WORKBENCH_GUIDE
 A suggested order for presenting the project:
 
 1. **Sign-in** as `staff`; show the language switch.
-2. **Datasets → Analyse a data folder**: choose `data/demo/HDFS-hadoop` (or `BGL-supercomputer`), follow the
-   stages, then **Open the anomaly investigation**.
+2. **Datasets → Analyse a data folder**: choose `data/demo/HDFS-hadoop` (or `OpenStack-cloud`, `Apache-web-server`),
+   follow the stages, then **Open the anomaly investigation**.
 3. **Overview**: the key numbers and *Needs attention*; open an **error spike**.
 4. **Log Explorer**: search `level:FATAL`, click a host facet, open a row and its surrounding logs, show
    **Patterns**, save a view.

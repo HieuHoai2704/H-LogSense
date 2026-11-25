@@ -185,7 +185,9 @@ The regular Flask entry point has no local filesystem or terminal API.
   12 hours, the latest 365 days of longer logs). The page follows each stage and links to
   the anomaly investigation of the new dataset. One dataset holds one format. The Log
   Explorer import panel has the same **Run the detectors after the import** option for a
-  single file. Demo folders cut from public Loghub data are in `data/demo/`.
+  single file. In Hadoop, Spark and Zookeeper logs a stack-trace line directly below a
+  log line becomes its own event with that line's time, host and level. Demo folders cut
+  from public Loghub data are in `data/demo/` (see `data/demo/README.txt`).
 - **Project → Analyze data files** profiles CSV, JSONL and Parquet files
   within the open project: select a data file in the tree, or choose
   **Analyze file** under it. It displays a schema, up to 20 valid sample rows,
