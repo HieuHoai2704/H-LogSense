@@ -67,8 +67,9 @@ python -m scripts.run.demo
 
 Lần đầu, lệnh này mất khoảng 1–2 phút. Nó bật MySQL 8.4 trong container ở `127.0.0.1:3308`, tạo bảng, tạo
 2 tài khoản demo, nạp 60.000 dòng BGL thật, chạy detector luật và Isolation Forest, rồi mở app trên trình
-duyệt. Các lần sau chỉ bật container và mở app. Lệnh này cũng **tự bật worker chạy nền** (log ở
-`.local/demo/worker.log`): job "Chạy lại" và các lịch chạy sẽ chạy xong mà không cần làm gì thêm.
+duyệt. Các lần sau chỉ bật container và mở app. Lệnh này cũng **tự bật hai worker chạy nền**: job worker
+(detector, "Chạy lại", lịch chạy; log ở `.local/demo/worker.log`) và ingestion worker (nhập tệp tải lên; log ở
+`.local/demo/ingestion.log`), nên mọi việc chạy xong mà không cần làm gì thêm.
 
 ## 3. Tài khoản đăng nhập
 
@@ -110,7 +111,11 @@ python -m scripts.run.worker
   - **Pipeline & job**: sơ đồ luồng dữ liệu, lưới job, nút chạy lại.
   - **Lịch chạy**: thêm lịch (ví dụ detector luật mỗi 15 phút), bấm **Chạy ngay**, rồi xem job mới ở
     Pipeline & job.
-  - **Bộ dữ liệu** và **Danh mục Loghub** (đọc trực tiếp từ Zenodo API, cần mạng).
+  - **Bộ dữ liệu → Phân tích thư mục dữ liệu**: chọn một thư mục trong `data/demo/` (ví dụ `HDFS-hadoop`
+    hoặc `BGL-supercomputer`), bấm **Phân tích thư mục**. App tự nhận dạng định dạng (10 định dạng Loghub),
+    tạo bộ dữ liệu, nhập từng tệp, chạy detector luật và Isolation Forest, rồi hiện nút **Mở trang điều tra
+    bất thường**. Thư mục HDFS, Zookeeper, Apache mất vài giây; BGL 100.000 dòng mất khoảng 1 phút.
+  - **Danh mục Loghub** (đọc trực tiếp từ Zenodo API, cần mạng).
 - **Dự án** (biểu tượng thư mục): mở một thư mục, bấm tệp `.csv`, `.jsonl` hoặc `.parquet` để dùng
   **Phân tích tệp dữ liệu**.
 - **`admin`**: **Quản lý người dùng** (biểu tượng người) để duyệt đăng ký, thêm, sửa, xóa tài khoản.

@@ -435,3 +435,10 @@ a.stat:hover { background: var(--ui-hover); color: inherit; }
 .filter-row { align-items: center; }
 /* Buttons in a card form keep their own width. */
 form.card > .btn, .card > form > .btn, form.card > div > .btn { align-self: flex-start; }
+
+/* Folder analysis on the datasets page: one line per stage with its status dot. */
+.folder-summary { margin: var(--space-3, .75rem) 0 0; color: var(--muted, #6b6b6b); font-size: var(--fs-sm, .875rem); }
+.folder-steps { list-style: none; margin: var(--space-3, .75rem) 0 0; padding: 0; border-top: 1px solid var(--border); }
+.folder-steps li { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr; gap: var(--space-3, .75rem); padding: .55rem 0; border-bottom: 1px solid var(--border); align-items: baseline; }
+.folder-step-title { font-weight: 600; }
+.folder-done { margin: var(--space-3, .75rem) 0 0; display: flex; gap: .5rem; flex-wrap: wrap; }

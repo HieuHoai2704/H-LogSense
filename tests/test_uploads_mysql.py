@@ -5,6 +5,7 @@ queued/running upload jobs are marked failed on teardown, avoiding queue leaks.
 """
 
 import csv
+from datetime import timedelta
 import hashlib
 import io
 import os
@@ -475,6 +476,28 @@ class UploadMySQLTests(unittest.TestCase):
         ):
             with self.subTest(extra=extra):
                 self.assertEqual(self.upload(extra=extra).status_code, 400)
+
+    def test_16_a_log_longer_than_a_year_is_analysed_over_its_latest_year(self):
+        self.login("staff")
+        start = 1077804742  # 2004-02-26
+        lines = "".join(
+            f"{1000 + n} node-{n % 7} unix.hw state_change.unavailable {start + n * 86400} 1 Component changed\n"
+            for n in range(800)  # one line a day for 800 days
+        ).encode()
+        batch = uuid4().hex
+        response = self.upload(lines, "HPC.log", extra={"batch_key": batch, "batch_total": "1"})
+        self.assertEqual(response.status_code, 202, response.json)
+        self.assertEqual(response.json["log_format"], "hpc")
+        self.assertTrue(run_once(self.engine))
+        jobs = self.status(response).json["analysis_jobs"]
+        self.assertEqual(len(jobs), 2)
+        with Session(self.engine) as session:
+            config = session.get(ProcessingJob, jobs[0]["job_id"]).configuration
+        from app.services.investigation import instant
+
+        self.assertEqual(config["window_seconds"], 300)
+        self.assertEqual(instant(config["end_time"]) - instant(config["start_time"]), timedelta(days=365))
+        self.assertGreater(instant(config["end_time"]).timestamp(), start + 799 * 86400)
 
 
 if __name__ == "__main__":

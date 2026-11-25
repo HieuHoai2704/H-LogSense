@@ -14,7 +14,7 @@ python -m app.workbench
 ```
 
 With Docker running, `python -m scripts.run.demo` also starts MySQL, creates the demo accounts and data,
-and opens the browser. Add `--no-browser` to `app.workbench` to print the private URL instead.
+starts the job and ingestion workers, and opens the browser. Add `--no-browser` to `app.workbench` to print the private URL instead.
 
 The launcher creates a temporary capability. **Project → Open folder** accepts an absolute project
 path. In the tree,
@@ -175,6 +175,17 @@ The regular Flask entry point has no local filesystem or terminal API.
   (`LOGSENSE_BGL_ARCHIVE`, default `data/raw/BGL.zip`), never a path from the
   web page, and import schedules only extend a BGL dataset. The overview lists
   schedules that failed or are overdue.
+- **Analysis → Datasets → Analyse a data folder** turns a folder of log files into a
+  dataset with anomalies in one step. The browser uploads every `.log`, `.txt` or `.csv`
+  file of the chosen folder (at most 50, each up to 16 MiB) as one batch; each file's
+  format is recognised among BGL, HDFS, Thunderbird, Spark, Zookeeper, Hadoop, OpenStack,
+  Apache error log, HPC and Windows CBS (at least half of the first 200 lines must match;
+  nothing else is guessed). The ingestion worker imports the files; when the whole batch is
+  imported it queues the rule detector and Isolation Forest (1-minute windows for logs under
+  12 hours, the latest 365 days of longer logs). The page follows each stage and links to
+  the anomaly investigation of the new dataset. One dataset holds one format. The Log
+  Explorer import panel has the same **Run the detectors after the import** option for a
+  single file. Demo folders cut from public Loghub data are in `data/demo/`.
 - **Project → Analyze data files** profiles CSV, JSONL and Parquet files
   within the open project: select a data file in the tree, or choose
   **Analyze file** under it. It displays a schema, up to 20 valid sample rows,

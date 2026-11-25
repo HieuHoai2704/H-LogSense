@@ -649,3 +649,5 @@ body.detail-split .app-shell { margin-right:500px; }
 
 
 .evidence-scope{position:sticky;top:65px;z-index:2}#detail-raw{scroll-margin-top:150px}.detail-panel #detail-parsed{max-height:260px;overflow:auto}.detail-panel dd{max-height:240px;overflow:auto}
+/* "Run the detectors after the import": a checkbox beside its text, not stacked like the other fields. */
+.source-controls label.upload-analyze{flex-direction:row;align-items:center;gap:.5rem}

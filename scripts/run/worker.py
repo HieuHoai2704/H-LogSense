@@ -76,6 +76,7 @@ REFUSALS = {
     "Insufficient observed train/validation/test windows.": "insufficient_data",
     "Range too short for disjoint temporal splits.": "insufficient_data",
     "No parsed events.": "no_events",
+    "Use positive UTC-aligned whole windows, at most 366 days.": "range_too_long",
 }
 
 

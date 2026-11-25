@@ -9,7 +9,7 @@
     retry = document.getElementById("upload-retry"),
     progress = document.getElementById("upload-progress"),
     provenance = document.getElementById("upload-provenance");
-  const LIMIT = 16 * 1024 * 1024, MAX_POLLS = 20;
+  const LIMIT = 16 * 1024 * 1024, MAX_POLLS = 20, MAX_ANALYSIS_POLLS = 400;
   let user = null, csrf = null, authGeneration = 0, listSequence = 0,
     jobSequence = 0, current = null, notifiedUpload = null, timer = null, polls = 0, busy = false;
   const allowed = () => ["staff", "admin"].includes(user?.role);
@@ -99,7 +99,8 @@
     }
     if (data.state === "completed") {
       if (!(total > 0)) { progress.max = 1; progress.value = 1; }
-      say(t("Import completed · dataset {0} · {1} parsed events · {2} malformed rows. Inspect this target in Log Explorer.", data.dataset_id, data.parsed_events, data.malformed_rows));
+      say(t("Import completed · dataset {0} · {1} parsed events · {2} malformed rows. Inspect this target in Log Explorer.", data.dataset_id, data.parsed_events, data.malformed_rows)
+        + analysisText(data.analysis_jobs || []));
     } else if (data.state === "failed") {
       say(t("Import failed · {0}. Committed progress is retained. Inspect the source and retry when appropriate.", data.error_code || t("operation_failed")));
     } else {
@@ -108,6 +109,13 @@
     provenance.hidden = !data.provenance;
     provenance.textContent = data.provenance ? JSON.stringify(data.provenance, null, 2) : "";
   }
+  const DETECTORS = { rule: "Rule detector", isolation_forest: "Isolation Forest" };
+  function analysisText(jobs) {
+    return jobs.map(job => " " + t(DETECTORS[job.detector] || job.detector) + ": " + (
+      job.state === "completed" ? t("{0} anomalies found", job.anomalies ?? 0)
+        : job.state === "failed" ? t("Analysis failed.") : t("Waiting for the worker…"))).join(" ·");
+  }
+  const analysing = data => (data.analysis_jobs || []).some(job => ["queued", "running"].includes(job.state));
   async function check(automatic = false) {
     if (!current || !allowed()) return;
     stopPolling();
@@ -122,8 +130,8 @@
           detail: { action: "import", dataset_id: data.dataset_id },
         }));
       }
-      if (["queued", "running"].includes(data.state)) {
-        if (automatic && polls < MAX_POLLS) {
+      if (["queued", "running"].includes(data.state) || analysing(data)) {
+        if (automatic && polls < (analysing(data) ? MAX_ANALYSIS_POLLS : MAX_POLLS)) {
           polls++;
           timer = setTimeout(() => check(true), 1500);
         } else if (automatic) {
@@ -159,7 +167,7 @@
     if (busy || !allowed()) return;
     const file = form.elements.file.files[0];
     if (!file || file.size === 0 || file.size > LIMIT) {
-      say(t("Choose a nonempty BGL file no larger than 16 MiB."), true);
+      say(t("Choose a nonempty log file no larger than 16 MiB."), true);
       return;
     }
     if (!/\.(txt|log|csv)$/i.test(file.name)) {
@@ -167,6 +175,14 @@
       return;
     }
     const data = new FormData(form), generation = authGeneration;
+    // "Run the detectors after the import": a batch of one file, so the worker queues them itself.
+    data.delete("analyze");
+    if (form.elements.analyze?.checked) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      data.set("batch_key", [...bytes].map(value => value.toString(16).padStart(2, "0")).join(""));
+      data.set("batch_total", "1");
+    }
     stopPolling();
     setBusy(true);
     say(t("Uploading source for validation… This does not run ingestion inside the request."));

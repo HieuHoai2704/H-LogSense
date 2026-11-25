@@ -12,6 +12,34 @@
   <a class="btn btn-sm" href="{{ url_for('dataset_pages.catalog') }}">{{ tr("Loghub dataset catalog") }}</a>
 </header>
 
+{% if can_write %}
+<section class="report-section" id="folder-analysis" aria-labelledby="folder-analysis-title">
+  <h2 id="folder-analysis-title">{{ tr("Analyse a data folder") }}</h2>
+  <div class="card card-body">
+    <p class="report-note">{{ tr("Choose a folder of log files. H-logsen recognises the format (BGL, HDFS, Thunderbird, Spark, Zookeeper, Hadoop, OpenStack, Apache, HPC, Windows), creates a dataset, imports every file and runs the rule detector and Isolation Forest.") }}</p>
+    <form id="folder-form" class="row g-3 align-items-end" novalidate>
+      <div class="col-md-5">
+        <label class="form-label" for="folder-input">{{ tr("Data folder") }}</label>
+        <input class="form-control" type="file" id="folder-input" webkitdirectory directory multiple>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="folder-name">{{ tr("Dataset name") }}</label>
+        <input class="form-control" id="folder-name" maxlength="200" autocomplete="off">
+      </div>
+      <div class="col-md-3">
+        <button class="btn btn-primary w-100" id="folder-start" type="submit" disabled>{{ tr("Analyse folder") }}</button>
+      </div>
+    </form>
+    <p id="folder-summary" class="folder-summary" role="status">{{ tr("No folder chosen.") }}</p>
+    <ol id="folder-steps" class="folder-steps" hidden aria-live="polite"></ol>
+    <p id="folder-done" class="folder-done" hidden>
+      <a class="btn btn-primary" id="folder-open" href="#">{{ tr("Open the anomaly investigation") }}</a>
+      <a class="btn" id="folder-logs" href="#">{{ tr("View logs") }}</a>
+    </p>
+  </div>
+</section>
+{% endif %}
+
 <section class="report-section">
 <div class="table-responsive">
   <table class="table align-middle">
@@ -51,4 +79,5 @@
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}{{ moment.include_moment(local_js=url_for('static', filename='vendor/moment/moment.min.js')) }}{% endblock %}
+{% block scripts %}{{ moment.include_moment(local_js=url_for('static', filename='vendor/moment/moment.min.js')) }}
+{% if can_write %}<script src="{{ url_for('static', filename='js/folder-analysis.js') }}" defer></script>{% endif %}{% endblock %}

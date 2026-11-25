@@ -105,7 +105,7 @@ The **Analysis** area has a menu on the left with four groups.
 | Data operations | **Data quality** | A quality score from five checks (malformed lines, duplicates, missing fields, time gaps, volume drop), each shown with its observed value and expectation, and an hourly coverage grid |
 | | **Pipeline & jobs** | The path from raw logs to alerts, coloured by the latest state of each stage, a grid of the last 20 runs per job type, job details, retry and run again |
 | | **Schedules** | Recurring jobs: run a detector or import the next lines of the BGL archive every 15 minutes, hour, 6 hours or day; pause, resume, run now, edit, delete |
-| Data sources | **Datasets** | Register, rename and delete datasets you can access; upload BGL log files |
+| Data sources | **Datasets** | **Analyse a data folder**: pick a folder of log files, the format is recognised (ten Loghub formats), a dataset is created, every file imported and both detectors run, with live progress. Register, rename and delete datasets |
 | | **Loghub catalog** | The Loghub collection read live from the Zenodo REST API, compared with the archives already downloaded |
 | Administration | **User management** | Administrators only: approve or reject sign-ups, create, edit and delete accounts, grant dataset access |
 
@@ -187,8 +187,9 @@ python -m scripts.run.demo
 Keep this terminal open while you use the app. The first run takes one to two minutes: it starts MySQL 8.4
 in a container on `127.0.0.1:3308`, creates the tables, creates two accounts, imports the first 60,000 lines
 of BGL, runs the rule and Isolation Forest detectors and opens the app in your browser. Later runs only
-start the container and the app. Every run also starts the **job worker** in the background (its log is in
-`.local/demo/worker.log`), so reruns and schedules complete on their own.
+start the container and the app. Every run also starts two workers in the background: the **job worker**
+(detector runs and schedules, log in `.local/demo/worker.log`) and the **ingestion worker** (uploaded files, log
+in `.local/demo/ingestion.log`), so uploads, reruns and schedules complete on their own.
 
 ### 4. Sign in
 
@@ -399,11 +400,41 @@ Import schedules read the archive configured by the operator (`LOGSENSE_BGL_ARCH
 
 **Analysis → Datasets** lists the datasets you can access with their key, state and actions.
 
+**Analyse a data folder** (top of the page) is the quickest way to bring in new data:
+
+1. Choose a **Data folder**. Every `.log`, `.txt` or `.csv` file of at most 16 MiB in it is used (up to 50
+   files); the **Dataset name** defaults to the folder name.
+2. Choose **Analyse folder**. The page then shows each stage: create the dataset, upload the files (with the
+   recognised format), import the log lines, and the result of the **Rule detector** and **Isolation Forest**
+   (number of anomalies found).
+3. Choose **Open the anomaly investigation** to see the anomalies of the new dataset, or **View logs**.
+
+The format is recognised from the first lines of each file; at least half of them must match one of the
+supported layouts, and nothing else is guessed:
+
+| Format | Example source | Time | Host used for windows |
+| --- | --- | --- | --- |
+| BGL, Thunderbird | Loghub supercomputers | Unix epoch | node name |
+| HPC | Loghub HPC cluster | Unix epoch | node name |
+| HDFS, Spark, Zookeeper, Hadoop, OpenStack, Apache error log, Windows CBS | Loghub | printed wall clock, read as UTC | first IPv4 address in the line, else the component |
+
+One folder holds one format: a second format in the same dataset is refused (`mixed_log_formats`). Logs that
+cover less than 12 hours are analysed with 1-minute windows; a log longer than a year is analysed over its
+latest 365 days; a log too short to split into training, validation and test periods is reported as such.
+If no file of a folder is accepted, the empty dataset is removed again.
+
+Ready-made demo folders, cut from public Loghub data, are in `data/demo/` (not in Git): `BGL-supercomputer`
+(two files, 100,000 lines, about one minute), `HDFS-hadoop`, `Zookeeper` and `Apache-web-server` (2,000 lines
+each, a few seconds). `data/demo/README.txt` lists their sources.
+
+Other actions on the page:
+
 - **Register dataset** creates an empty dataset; **Rename** changes its name; **Delete empty dataset**
   removes one that has no data. **View logs** opens it in the Log Explorer.
-- To add log data from a file, open the **Log Explorer**, then **Import BGL log data**: upload a BGL
-  `.txt`/`.log` file or a CSV with one `raw_line` column, up to 16 MiB. The upload is queued and imported by
-  the ingestion worker (`python -m scripts.run.ingestion_worker`); "Queued" means not yet imported.
+- To add one file to an existing dataset, open the **Log Explorer**, then **Import log data**: choose the
+  dataset and a `.txt`/`.log` file (or a CSV with one `raw_line` column), up to 16 MiB. With **Run the
+  detectors after the import** ticked (the default), both detectors run once the file is imported. The
+  ingestion worker imports queued files; "Queued" means not yet imported.
 
 **Analysis → Loghub catalog** reads the Loghub collection from the Zenodo REST API (it needs an internet
 connection) and shows which archives are already in `data/raw`.
@@ -468,16 +499,18 @@ The full reference for these views is the [workbench guide](docs/WORKBENCH_GUIDE
 A suggested order for presenting the project:
 
 1. **Sign-in** as `staff`; show the language switch.
-2. **Overview**: the key numbers and *Needs attention*; open an **error spike**.
-3. **Log Explorer**: search `level:FATAL`, click a host facet, open a row and its surrounding logs, show
+2. **Datasets → Analyse a data folder**: choose `data/demo/HDFS-hadoop` (or `BGL-supercomputer`), follow the
+   stages, then **Open the anomaly investigation**.
+3. **Overview**: the key numbers and *Needs attention*; open an **error spike**.
+4. **Log Explorer**: search `level:FATAL`, click a host facet, open a row and its surrounding logs, show
    **Patterns**, save a view.
-4. **Anomaly investigation**: click a high-priority cell, open the evidence drawer, step with **Next
+5. **Anomaly investigation**: click a high-priority cell, open the evidence drawer, step with **Next
    anomaly**.
-5. **Data quality**: the score, the *Time gaps* warning and the coverage grid.
-6. **Pipeline & jobs**: select a job, **Run again with this configuration**, refresh to see the new run.
-7. **Schedules**: add "Rules every 15 minutes", **Run now**, find the job in Pipeline & jobs.
-8. Sign out and sign in as `admin`: **User management**, approve a sign-up, grant a dataset.
-9. **Project** and **Code**: open a project folder, follow its log, show the loss chart and the terminal.
+6. **Data quality**: the score, the *Time gaps* warning and the coverage grid.
+7. **Pipeline & jobs**: select a job, **Run again with this configuration**, refresh to see the new run.
+8. **Schedules**: add "Rules every 15 minutes", **Run now**, find the job in Pipeline & jobs.
+9. Sign out and sign in as `admin`: **User management**, approve a sign-up, grant a dataset.
+10. **Project** and **Code**: open a project folder, follow its log, show the loss chart and the terminal.
 
 ### 15. Troubleshooting
 
@@ -486,7 +519,8 @@ A suggested order for presenting the project:
 | `docker: command not found` on macOS | Start Docker Desktop, then `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"` |
 | The demo says `data/raw/BGL.zip` is missing | Download it as in [Quick start](#2-install-once); without it the demo dataset is empty |
 | Jobs stay **Queued** | The worker is not running. Use the demo command, or run `python -m scripts.run.worker` with the same `DATABASE_URL` |
-| An upload stays **Queued** | Run the ingestion worker: `python -m scripts.run.ingestion_worker` |
+| An upload stays **Queued** | The ingestion worker is not running. The demo command starts it; otherwise run `python -m scripts.run.ingestion_worker` |
+| Folder analysis says the format is not supported | Only the ten formats listed under [Datasets](#10-datasets-uploads-and-the-loghub-catalog) are read; Linux syslog, for example, has no year in its timestamps |
 | A schedule is **Overdue** | Same as above: the worker is not running |
 | Forgot the demo passwords | `python -m scripts.run.demo accounts` |
 | Project or Code says the local workbench is unavailable | Start the app with `python -m scripts.run.demo` or `python -m app.workbench`, not `flask run` |
@@ -704,7 +738,7 @@ H-logsen is at version **0.4.13** and is developed as a preview.
 
 - External SMTP delivery, production deployment behind TLS, screen-reader certification and detection over
   the complete BGL archive are outside the verified scope.
-- Uploads accept BGL-compatible text and single-column `raw_line` CSV; the platform is not a generic log importer.
+- Uploads accept ten Loghub log formats (and single-column `raw_line` CSV of them); other layouts are refused rather than guessed. The investigation view shows at most 366 days at once.
 - The project workbench works only on the machine that runs the server; other machines use the
   investigation platform through the browser.
 - The private July model bundle is not part of the repository; a clone reports that profile as unavailable.

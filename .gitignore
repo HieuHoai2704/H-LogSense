@@ -57,6 +57,8 @@ instance/
 /data/interim/
 /data/imports/
 /data/research/
+# Demo folders for folder analysis, cut from public Loghub data (see data/demo/README.txt).
+/data/demo/
 /academic/literature/**/*.pdf
 
 # Model binaries; Python model/ORM source directories remain trackable.

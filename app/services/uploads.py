@@ -693,6 +693,7 @@ def execute_job(engine, job_id):
 
 AUTO_DETECTORS = ("rule", "isolation_forest")
 LONG_SPAN = timedelta(hours=12)
+MAX_SPAN = timedelta(days=365)  # whole days, aligned to any window width, inside the 366-day run limit
 
 
 def batch_jobs(session, dataset_id, batch):
@@ -737,7 +738,8 @@ def analysis_jobs(session, job):
 def queue_batch_analysis(engine, job_id):
     """When every file of a batch has finished (imported or failed) and at least one was imported,
     queue the rule and Isolation Forest detectors once. Windows are 5 minutes, or 1 minute for logs
-    that span less than 12 hours, so short logs still split into train, validation and test."""
+    that span less than 12 hours, so short logs still split into train, validation and test; a log
+    longer than a year is analysed over its latest 365 days."""
     with Session(engine) as session, session.begin():
         job = session.get(ProcessingJob, job_id)
         analysis = (job.configuration or {}).get("analysis") if job is not None else None
@@ -755,6 +757,14 @@ def queue_batch_analysis(engine, job_id):
             )
         ).one()
         window = 300 if first is not None and last - first >= LONG_SPAN else 60
+        configuration = {"window_seconds": window}
+        if first is not None and last - first > MAX_SPAN:
+            # A detector run covers at most 366 days: analyse the latest year of the log.
+            from app.services.investigation import iso
+            from app.services.window_detection import EPOCH, second
+
+            end = EPOCH + timedelta(seconds=(second(last) // window + 1) * window)
+            configuration.update(start_time=iso(end - MAX_SPAN), end_time=iso(end))
         queued = []
         for detector in AUTO_DETECTORS:
             key = analysis_key(analysis["batch"], detector)
@@ -769,7 +779,7 @@ def queue_batch_analysis(engine, job_id):
                     kind="analysis",
                     state="queued",
                     job_key=key,
-                    configuration={"detector": detector, "window_seconds": window},
+                    configuration={"detector": detector, **configuration},
                 )
                 session.add(row)
                 session.flush()
