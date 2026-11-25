@@ -84,6 +84,9 @@ class DatasetDeleteForm(FlaskForm):
     )
 
 
+MAX_BATCH_FILES = 50
+
+
 class UploadForm(FlaskForm):
     dataset_id = IntegerField("Dataset", validators=[InputRequired(), NumberRange(min=1, max=MAX_ID)])
     idempotency_key = StringField(
@@ -92,9 +95,27 @@ class UploadForm(FlaskForm):
         validators=[InputRequired(), Length(min=1, max=100), valid_text],
     )
     file = FileField(
-        "BGL source file",
+        "Log source file",
         validators=[FileRequired(), FileAllowed(["txt", "log", "csv"], "Upload a TXT, LOG or CSV file.")],
     )
+    # Folder analysis: every file of one folder shares a batch; the worker runs the detectors once all
+    # of them are imported. Both fields are optional and come together.
+    batch_key = StringField(
+        "Analysis batch",
+        validators=[Optional(), Regexp(r"[a-f0-9]{32}\Z", message="Invalid analysis batch.")],
+    )
+    batch_total = IntegerField(
+        "Files in the batch", validators=[Optional(), NumberRange(min=1, max=MAX_BATCH_FILES)]
+    )
+
+    # Optional() stops a field's own chain when it is empty, so each present field checks its partner.
+    def validate_batch_key(self, field):
+        if self.batch_total.data is None:
+            raise ValidationError("Send the analysis batch and its file count together.")
+
+    def validate_batch_total(self, field):
+        if not self.batch_key.data:
+            raise ValidationError("Send the analysis batch and its file count together.")
 
 
 # Accounts. Usernames and emails are checked with plain patterns: no extra validation package.

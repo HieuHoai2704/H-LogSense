@@ -62,6 +62,16 @@ class UploadMySQLTests(unittest.TestCase):
                 )
             ):
                 job.state, job.error_code = "failed", "fixture_retained"
+            # Detector jobs a folder batch queued must not reach another test's worker either.
+            for job in session.scalars(
+                select(ProcessingJob).where(
+                    ProcessingJob.dataset_id == self.dataset_id,
+                    ProcessingJob.kind == "analysis",
+                    ProcessingJob.state.in_(["queued", "running"]),
+                    ProcessingJob.job_key.like("auto:%"),
+                )
+            ):
+                job.state, job.error_code = "failed", "fixture_retained"
         self.storage_patch.stop()
         self.session.close()
 
@@ -388,6 +398,83 @@ class UploadMySQLTests(unittest.TestCase):
         self.assertEqual((denied.status_code, denied.json["error"]["code"]), (409, "dataset_not_empty"))
         self.assertTrue((self.storage / response.json["upload_id"] / "original.log").exists())
         self.assertEqual(self.count(Dataset, Dataset.id == self.dataset_id), 1)
+
+    def test_13_other_formats_import_without_labels_and_one_format_per_dataset(self):
+        self.login("staff")
+        hdfs = (
+            b"081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 for block blk_1 terminating\n"
+            b"081109 203807 222 WARN dfs.DataNode$DataXceiver: Receiving block blk_2 src: /10.250.9.207:59759\n"
+        )
+        response = self.upload(hdfs, "HDFS_2k.log")
+        self.assertEqual(response.status_code, 202, response.json)
+        self.assertEqual(response.json["log_format"], "hdfs")
+        self.assertTrue(run_once(self.engine))
+        self.assertEqual(self.status(response).json["state"], "completed")
+        with Session(self.engine) as session:
+            events = session.scalars(
+                select(LogEvent).where(LogEvent.dataset_id == self.dataset_id).order_by(LogEvent.id)
+            ).all()
+            self.assertEqual([e.severity for e in events], ["INFO", "WARNING"])
+            self.assertEqual([e.host for e in events], ["dfs.DataNode$PacketResponder", "10.250.9.207"])
+            self.assertEqual({e.parser_version for e in events}, {"hdfs-1.0.0"})
+            self.assertEqual(self.count(GroundTruthLabel, GroundTruthLabel.dataset_id == self.dataset_id), 0)
+        # A second format in the same dataset is refused; nothing of it is stored.
+        mixed = self.upload(LINE, "bgl.log")
+        self.assertEqual(mixed.status_code, 202, mixed.json)
+        self.assertTrue(run_once(self.engine))
+        result = self.status(mixed).json
+        self.assertEqual((result["state"], result["error_code"]), ("failed", "mixed_log_formats"))
+        self.assertEqual(self.count(LogEvent, LogEvent.dataset_id == self.dataset_id), 2)
+
+    def test_14_a_folder_batch_queues_the_detectors_once_after_every_file(self):
+        from datetime import datetime, timedelta
+
+        import scripts.run.worker as worker
+
+        self.login("staff")
+        start = datetime(2008, 11, 9, 20, 0, 0)
+
+        def hdfs_lines(first_minute, minutes):
+            lines = []
+            for minute in range(first_minute, first_minute + minutes):
+                stamp = (start + timedelta(minutes=minute)).strftime("%y%m%d %H%M%S")
+                burst = 12 if minute == 100 else 1  # one busy minute on one node
+                for node in ("10.0.0.1", "10.0.0.2", "10.0.0.3"):
+                    for _ in range(burst if node == "10.0.0.1" else 1):
+                        lines.append(f"{stamp} 1 INFO dfs.DataNode: Served block blk_{minute} to /{node}\n")
+            return "".join(lines).encode()
+
+        batch = uuid4().hex
+        extra = {"batch_key": batch, "batch_total": "2"}
+        first = self.upload(hdfs_lines(0, 60), "part-1.log", extra=extra)
+        second = self.upload(hdfs_lines(60, 60), "part-2.log", extra=extra)
+        self.assertEqual((first.status_code, second.status_code), (202, 202), second.json)
+        self.assertTrue(run_once(self.engine))
+        self.assertEqual(self.status(first).json["analysis_jobs"], [])  # one file is still queued
+        self.assertTrue(run_once(self.engine))
+        jobs = self.status(second).json["analysis_jobs"]
+        self.assertEqual(
+            [(j["detector"], j["state"]) for j in jobs], [("rule", "queued"), ("isolation_forest", "queued")]
+        )
+        self.assertEqual(self.status(first).json["analysis_jobs"], jobs)
+        self.assertEqual(uploads.queue_batch_analysis(self.engine, first.json["job_id"]), [])  # once only
+        with Session(self.engine) as session:
+            rule = session.get(ProcessingJob, jobs[0]["job_id"])
+            self.assertEqual(rule.configuration, {"detector": "rule", "window_seconds": 60})  # a 2-hour log
+        self.assertTrue(worker.execute_job(self.engine, jobs[0]["job_id"]))
+        done = self.status(second).json["analysis_jobs"][0]
+        self.assertEqual(done["state"], "completed", done)
+        self.assertGreaterEqual(done["anomalies"], 1)
+
+    def test_15_batch_fields_come_together(self):
+        self.login("staff")
+        for extra in (
+            {"batch_key": uuid4().hex},
+            {"batch_total": "2"},
+            {"batch_key": "x" * 32, "batch_total": "2"},
+        ):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.upload(extra=extra).status_code, 400)
 
 
 if __name__ == "__main__":

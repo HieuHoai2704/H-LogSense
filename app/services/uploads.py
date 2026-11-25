@@ -1,4 +1,4 @@
-"""Bounded, immutable upload staging and queued BGL-compatible ingestion.
+"""Bounded, immutable upload staging and queued ingestion of known Loghub log formats.
 
 Original files are never interpreted as paths or executed. CSV is explicitly a
 raw_line container, not a guessed event schema. Trusted manifests bind original
@@ -7,7 +7,9 @@ bytes, normalized bytes and row mapping; workers recheck their hashes on retry.
 
 from contextlib import contextmanager
 import csv
+from datetime import timedelta
 import hashlib
+from itertools import chain
 import json
 import logging
 import os
@@ -18,17 +20,24 @@ import unicodedata
 from uuid import uuid4
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from werkzeug.exceptions import NotFound
 
 from app.domain import UserDataset
-from app.models import Dataset, ProcessingJob, SourceArtifact
-from app.parsers.bgl import MAX_LINE_BYTES, parse_line
+from app.models import Dataset, LogEvent, ProcessingJob, SourceArtifact
+from app.parsers.bgl import MAX_LINE_BYTES, VERSION as BGL_VERSION
+from app.parsers.formats import BY_KEY, DETECT_SAMPLE, VERSIONS, detect, family, parse_line
 from app.paths import LOCAL_DIR, UPLOADS_DIR
 from app.permissions import InsecurePermissions, check_private
 from app.security import Forbidden
-from app.services.bgl_ingestion import ImportBusyError, fingerprint, import_lease, ingest_bgl
+from app.services.bgl_ingestion import (
+    ImportBusyError,
+    MixedFormatError,
+    fingerprint,
+    import_lease,
+    ingest_bgl,
+)
 from app.services.redaction import redact
 
 log = logging.getLogger("h_logsen.uploads")
@@ -42,8 +51,8 @@ LABEL_SOURCE, LABEL_VERSION = "uploaded-bgl", "supplied"
 
 
 class UploadError(Exception):
-    def __init__(self, code, message, status=422):
-        self.code, self.message, self.status = code, message, status
+    def __init__(self, code, message, status=422, args=()):
+        self.code, self.message, self.status, self.message_args = code, message, status, tuple(args)
         super().__init__(message)
 
 
@@ -106,7 +115,7 @@ def filename(value):
     extension = Path(value).suffix.lower()
     if extension not in {".txt", ".log", ".csv"}:
         raise UploadError(
-            "unsupported_format", "Only UTF-8 BGL .txt/.log or raw_line .csv files are supported.", 415
+            "unsupported_format", "Only UTF-8 .txt/.log log files or raw_line .csv files are supported.", 415
         )
     return value, extension
 
@@ -242,7 +251,7 @@ def copy_original(storage, path):
             digest.update(block)
             output.write(block)
     if not size:
-        raise UploadError("empty_file", "Choose a nonempty UTF-8 BGL file.")
+        raise UploadError("empty_file", "Choose a nonempty UTF-8 log file.")
     return digest.hexdigest(), size
 
 
@@ -257,14 +266,37 @@ def check_encoding(raw):
         raise UploadError("unsupported_encoding", "Files must use valid UTF-8.") from None
 
 
+SUPPORTED = "BGL, HDFS, Thunderbird, Spark, Zookeeper, Hadoop, OpenStack, Apache, HPC, Windows"
+
+
+def recognise(lines):
+    """The known log format of the first lines, and an iterator that replays them; never a guess."""
+    head = []
+    for item in lines:
+        head.append(item)
+        if len(head) >= DETECT_SAMPLE:
+            break
+    fmt = detect(raw for raw, _ in head)
+    if fmt is None:
+        raise UploadError(
+            "unsupported_log_schema",
+            "No supported log format recognised ({0}); arbitrary log schemas are not guessed.",
+            args=(SUPPORTED,),
+        )
+    return fmt, chain(head, lines)
+
+
 def normalize_lines(lines, normalized, mapping):
-    """Write the BGL lines and a line-to-source mapping; returns (valid, malformed, bytes, sha256 hex)."""
+    """Write the log lines and a line-to-source mapping.
+
+    Returns (format, valid, malformed, bytes, sha256 hex); every line is checked against one format."""
+    fmt, lines = recognise(lines)
     valid = malformed = total_bytes = 0
     digest = hashlib.sha256()
     with normalized.open("xb") as output, mapping.open("x", encoding="utf-8", newline="\n") as rows:
         for number, (raw, reference) in enumerate(lines, 1):
             check_encoding(raw)
-            if parse_line(raw, number, total_bytes).error is None:
+            if parse_line(raw, number, total_bytes, fmt.version).error is None:
                 valid += 1
             else:
                 malformed += 1
@@ -274,12 +306,8 @@ def normalize_lines(lines, normalized, mapping):
             digest.update(raw)
             total_bytes += len(raw)
             if total_bytes > MAX_FILE_BYTES:
-                raise UploadError("upload_limit", "Decoded BGL content exceeds 16 MiB.")
-    if valid == 0:
-        raise UploadError(
-            "unsupported_log_schema", "No valid BGL records found; arbitrary log schemas are not guessed."
-        )
-    return valid, malformed, total_bytes, digest.hexdigest()
+                raise UploadError("upload_limit", "Decoded log content exceeds 16 MiB.")
+    return fmt, valid, malformed, total_bytes, digest.hexdigest()
 
 
 def write_archive(normalized, archive, member):
@@ -293,7 +321,7 @@ def write_archive(normalized, archive, member):
 
 
 def stage_file(storage):
-    """Stage one upload: original, normalized BGL ZIP, line mapping and manifest, owner-only.
+    """Stage one upload: original, normalized log ZIP, line mapping and manifest, owner-only.
 
     Nothing is imported here; a worker ingests the staged bundle later. Any failure removes the bundle.
     """
@@ -310,8 +338,8 @@ def stage_file(storage):
         normalized = local_file(folder, "normalized.log")
         mapping = local_file(folder, "mapping.jsonl")
         lines = _csv_lines(original) if extension == ".csv" else _raw_lines(original)
-        valid, malformed, total_bytes, normalized_sha256 = normalize_lines(lines, normalized, mapping)
-        member = upload_id + "/BGL.log"
+        fmt, valid, malformed, total_bytes, normalized_sha256 = normalize_lines(lines, normalized, mapping)
+        member = upload_id + "/" + fmt.member
         archive = local_file(folder, "normalized.zip")
         write_archive(normalized, archive, member)
         normalized.unlink()  # Derived staging copy only; original and ZIP persist.
@@ -331,12 +359,14 @@ def stage_file(storage):
             "total_lines": valid + malformed,
             "valid_lines": valid,
             "malformed_rows": malformed,
-            "label_source": LABEL_SOURCE,
+            "log_format": fmt.key,
+            "parser_version": fmt.version,
+            "label_source": label_source(fmt.key),
             "label_version": LABEL_VERSION,
             "normalization": (
                 "CSV raw_line container decoded as UTF-8; at most one terminal CRLF/LF/CR removed; LF appended per row. Original CSV bytes retained; CSV row/physical-line mapping is not a CSV byte offset."
                 if extension == ".csv"
-                else "BGL content bytes preserved exactly; ZIP is a server-created container."
+                else "Log content bytes preserved exactly; ZIP is a server-created container."
             ),
         }
         path = local_file(folder, "manifest.json")
@@ -370,9 +400,14 @@ def load_bundle(upload_id, expected=None):
     if manifest.get("version") != TYPE or manifest.get("upload_id") != upload_id:
         raise UploadError("upload_integrity", "Upload identity changed.")
     _, extension = filename(manifest.get("original_filename"))
+    fmt = BY_KEY.get(manifest.get("log_format", "bgl"))
+    version = manifest.get("parser_version", BGL_VERSION)
     if (
-        manifest.get("original_key") != "original" + extension
-        or manifest.get("member") != upload_id + "/BGL.log"
+        fmt is None
+        or version not in VERSIONS
+        or family(version) != fmt.key
+        or manifest.get("original_key") != "original" + extension
+        or manifest.get("member") != upload_id + "/" + fmt.member
     ):
         raise UploadError("upload_integrity", "Upload artifact identity changed.")
     checks = [
@@ -412,7 +447,18 @@ def job_for_upload(session, upload_id, *, lock=False):
     return job
 
 
-def queue_upload(session, actor, dataset_id, key, bundle):
+def label_source(log_format):
+    """Labels inside an uploaded file are user-supplied; BGL keeps its historical source name."""
+    return LABEL_SOURCE if log_format == "bgl" else "uploaded-" + log_format
+
+
+def manifest_format(manifest):
+    return manifest.get("log_format", "bgl"), manifest.get("parser_version", BGL_VERSION)
+
+
+def queue_upload(session, actor, dataset_id, key, bundle, analysis=None):
+    """Queue one staged file. ``analysis`` = {"batch": key, "total": n} asks the worker to run the
+    detectors once all n files of that batch are imported."""
     if (
         actor is None
         or not actor.active
@@ -461,7 +507,16 @@ def queue_upload(session, actor, dataset_id, key, bundle):
             "member",
         )
     }
-    config.update(type=TYPE, manifest_sha256=bundle["manifest_sha256"], submitted_by=actor.id)
+    log_format, parser_version = manifest_format(manifest)
+    config.update(
+        type=TYPE,
+        manifest_sha256=bundle["manifest_sha256"],
+        submitted_by=actor.id,
+        log_format=log_format,
+        parser_version=parser_version,
+    )
+    if analysis is not None:
+        config["analysis"] = {"batch": analysis["batch"], "total": analysis["total"]}
     job = ProcessingJob(
         dataset_id=dataset_id,
         kind="parsing",
@@ -495,6 +550,9 @@ def serialize_job(session, job):
         "malformed_rows": artifact.malformed_count if artifact else 0,
         "error_code": job.error_code,
         "child_import_job_id": result.get("child_import_job_id"),
+        "log_format": config.get("log_format", "bgl"),
+        "log_format_name": BY_KEY[config.get("log_format", "bgl")].name,
+        "analysis_jobs": analysis_jobs(session, job),
         "attempts": result.get("attempts", 0),
         "can_retry": job.state in {"running", "failed"}
         and result.get("attempts", 0) < MAX_ATTEMPTS
@@ -511,7 +569,7 @@ def serialize_job(session, job):
                     "format",
                 )
             }
-            | {"label_source": LABEL_SOURCE, "label_version": LABEL_VERSION}
+            | {"label_source": label_source(config.get("log_format", "bgl")), "label_version": LABEL_VERSION}
         ),
     }
 
@@ -534,7 +592,7 @@ def mapping_reader(folder, manifest):
                 original_sha256=manifest["original_sha256"],
                 original_filename=manifest["original_filename"],
                 format=manifest["format"],
-                label_source=LABEL_SOURCE,
+                label_source=label_source(manifest_format(manifest)[0]),
                 label_version=LABEL_VERSION,
             )
 
@@ -594,6 +652,7 @@ def execute_job(engine, job_id):
                 outer = session.get(ProcessingJob, job_id)
                 outer.result = dict(outer.result or {}, child_import_job_id=inner_id)
 
+        log_format, parser_version = manifest_format(manifest)
         with mapping_reader(folder, manifest) as metadata:
             imported = ingest_bgl(
                 engine,
@@ -603,8 +662,9 @@ def execute_job(engine, job_id):
                 progress=progress,
                 job_started=started,
                 event_metadata=metadata,
-                label_source=LABEL_SOURCE,
+                label_source=label_source(log_format),
                 label_version=LABEL_VERSION,
+                parser_version=parser_version,
             )
         with Session(engine) as session, session.begin():
             outer = session.get(ProcessingJob, job_id)
@@ -616,6 +676,8 @@ def execute_job(engine, job_id):
             if isinstance(error, UploadError)
             else "dataset_busy"
             if isinstance(error, ImportBusyError)
+            else "mixed_log_formats"
+            if isinstance(error, MixedFormatError)
             else "upload_ingestion_failed"
         )
         if code == "upload_ingestion_failed":
@@ -625,4 +687,91 @@ def execute_job(engine, job_id):
         with Session(engine) as session, session.begin():
             outer = session.get(ProcessingJob, job_id)
             outer.state, outer.error_code = "failed", code
+    queue_batch_analysis(engine, job_id)
     return True
+
+
+AUTO_DETECTORS = ("rule", "isolation_forest")
+LONG_SPAN = timedelta(hours=12)
+
+
+def batch_jobs(session, dataset_id, batch):
+    return list(
+        session.scalars(
+            select(ProcessingJob).where(
+                ProcessingJob.dataset_id == dataset_id,
+                ProcessingJob.kind == "parsing",
+                ProcessingJob.configuration[("analysis", "batch")].as_string() == batch,
+            )
+        )
+    )
+
+
+def analysis_key(batch, detector):
+    return f"auto:{batch}:{detector}"[:100]
+
+
+def analysis_jobs(session, job):
+    """The detector jobs a batch queued after its files were imported (none yet: an empty list)."""
+    batch = ((job.configuration or {}).get("analysis") or {}).get("batch")
+    if not batch:
+        return []
+    rows = session.scalars(
+        select(ProcessingJob).where(
+            ProcessingJob.dataset_id == job.dataset_id,
+            ProcessingJob.job_key.in_([analysis_key(batch, d) for d in AUTO_DETECTORS]),
+        )
+    )
+    return [
+        {
+            "job_id": row.id,
+            "detector": row.configuration.get("detector"),
+            "state": row.state,
+            "error_code": row.error_code,
+            "anomalies": (row.result or {}).get("anomalies"),
+        }
+        for row in sorted(rows, key=lambda row: row.id)
+    ]
+
+
+def queue_batch_analysis(engine, job_id):
+    """When every file of a batch has finished (imported or failed) and at least one was imported,
+    queue the rule and Isolation Forest detectors once. Windows are 5 minutes, or 1 minute for logs
+    that span less than 12 hours, so short logs still split into train, validation and test."""
+    with Session(engine) as session, session.begin():
+        job = session.get(ProcessingJob, job_id)
+        analysis = (job.configuration or {}).get("analysis") if job is not None else None
+        if not analysis:
+            return []
+        dataset = session.scalar(select(Dataset).where(Dataset.id == job.dataset_id).with_for_update())
+        jobs = batch_jobs(session, job.dataset_id, analysis["batch"])
+        if len(jobs) < analysis["total"] or any(j.state not in {"completed", "failed"} for j in jobs):
+            return []
+        if not any(j.state == "completed" for j in jobs) or dataset is None:
+            return []
+        first, last = session.execute(
+            select(func.min(LogEvent.timestamp), func.max(LogEvent.timestamp)).where(
+                LogEvent.dataset_id == dataset.id
+            )
+        ).one()
+        window = 300 if first is not None and last - first >= LONG_SPAN else 60
+        queued = []
+        for detector in AUTO_DETECTORS:
+            key = analysis_key(analysis["batch"], detector)
+            exists = session.scalar(
+                select(ProcessingJob.id).where(
+                    ProcessingJob.dataset_id == dataset.id, ProcessingJob.job_key == key
+                )
+            )
+            if exists is None:
+                row = ProcessingJob(
+                    dataset_id=dataset.id,
+                    kind="analysis",
+                    state="queued",
+                    job_key=key,
+                    configuration={"detector": detector, "window_seconds": window},
+                )
+                session.add(row)
+                session.flush()
+                queued.append(row.id)
+        return queued

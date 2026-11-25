@@ -26,7 +26,9 @@ uploads_api = Blueprint("uploads", __name__)
 @uploads_api.errorhandler(UploadError)
 def invalid(error):
     db.session.rollback()
-    return jsonify(error={"code": error.code, "message": translate(error.message)}), error.status
+    return jsonify(
+        error={"code": error.code, "message": translate(error.message, *error.message_args)}
+    ), error.status
 
 
 @uploads_api.post("/api/v1/uploads")
@@ -51,7 +53,7 @@ def upload():
             }
         ), 400
     if (
-        set(request.form) - {"csrf_token", "dataset_id", "idempotency_key"}
+        set(request.form) - {"csrf_token", "dataset_id", "idempotency_key", "batch_key", "batch_total"}
         or set(request.files) != {"file"}
         or len(request.files.getlist("file")) != 1
         or any(len(request.form.getlist(key)) != 1 for key in request.form)
@@ -64,7 +66,12 @@ def upload():
     bundle = stage_file(form.file.data)
     accepted = False
     try:
-        job, created = queue_upload(db.session, g.user, dataset_id, form.idempotency_key.data, bundle)
+        analysis = (
+            {"batch": form.batch_key.data, "total": form.batch_total.data} if form.batch_key.data else None
+        )
+        job, created = queue_upload(
+            db.session, g.user, dataset_id, form.idempotency_key.data, bundle, analysis
+        )
         db.session.commit()
         accepted = created
         response = serialize_job(db.session, job)

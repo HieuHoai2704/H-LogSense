@@ -59,6 +59,41 @@ class UploadStagingTests(unittest.TestCase):
                     self.assertEqual(archive.namelist(), [manifest["member"]])
                     self.assertEqual(archive.read(manifest["member"]), original)
 
+    def test_other_loghub_formats_are_recognised_and_recorded(self):
+        hdfs = (
+            b"081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 for block blk_1 terminating\n"
+            b"081109 203807 222 WARN dfs.DataNode$PacketResponder: PacketResponder 0 for block blk_2 terminating\n"
+        )
+        bundle = self.stage(hdfs, "HDFS_2k.log")
+        manifest, folder = load_bundle(bundle["upload_id"], self.expected(bundle))
+        self.assertEqual((manifest["log_format"], manifest["parser_version"]), ("hdfs", "hdfs-1.0.0"))
+        self.assertEqual(manifest["member"], bundle["upload_id"] + "/hdfs.log")
+        self.assertEqual(manifest["label_source"], "uploaded-hdfs")
+        self.assertEqual(manifest["valid_lines"], 2)
+        with ZipFile(folder / "normalized.zip") as archive:
+            self.assertEqual(archive.read(manifest["member"]), hdfs)
+        # A BGL upload keeps its historical member and label source.
+        bgl = self.stage()["manifest"]
+        self.assertEqual((bgl["log_format"], bgl["member"].rsplit("/", 1)[1]), ("bgl", "BGL.log"))
+
+    def test_unknown_log_formats_are_rejected_with_the_supported_list(self):
+        syslog = b"Jun 14 15:16:01 combo sshd(pam_unix)[19939]: check pass; user unknown\n" * 3
+        with self.assertRaises(UploadError) as caught:
+            self.stage(syslog)
+        self.assertEqual(caught.exception.code, "unsupported_log_schema")
+        self.assertIn("HDFS", caught.exception.message_args[0])
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_manifest_format_must_match_its_member(self):
+        bundle = self.stage(b"17/06/09 20:10:40 INFO spark.SecurityManager: Changing view acls to: yarn\n")
+        path = directory(bundle["upload_id"]) / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["log_format"] = "hdfs"
+        path.write_text(json.dumps(manifest))
+        with self.assertRaises(UploadError) as caught:
+            load_bundle(bundle["upload_id"])
+        self.assertEqual(caught.exception.code, "upload_integrity")
+
     def test_posix_permissions_preserve_the_manifest_hash_contract(self):
         # Exercise macOS/Linux permission handling without changing the host's
         # global os.name or pathlib flavour when this test runs on Windows.

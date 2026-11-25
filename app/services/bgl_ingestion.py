@@ -1,4 +1,5 @@
-"""Bounded BGL ZIP import. Data, counters and checkpoint commit atomically."""
+"""Bounded log ZIP import (BGL or another known Loghub format). Data, counters and checkpoint commit
+atomically, and a dataset keeps one log format."""
 
 from contextlib import contextmanager
 import hashlib
@@ -18,11 +19,16 @@ from app.models import (
     RawLogRecord,
     SourceArtifact,
 )
-from app.parsers.bgl import VERSION, VERSIONS, iter_records
+from app.parsers.bgl import VERSION
+from app.parsers.formats import VERSIONS, family, iter_records
 
 
 class ImportBusyError(RuntimeError):
     """Another live process owns the requested connection-bound import lease."""
+
+
+class MixedFormatError(ValueError):
+    """The dataset already holds events of another log format."""
 
 
 def fingerprint(path):
@@ -79,6 +85,7 @@ def ingest_bgl(
     label_version="original",
     event_metadata=None,
     job_started=None,
+    parser_version=VERSION,
 ):
     with import_lease(engine, dataset_id):
         return _ingest_bgl(
@@ -94,6 +101,7 @@ def ingest_bgl(
             label_version=label_version,
             event_metadata=event_metadata,
             job_started=job_started,
+            parser_version=parser_version,
         )
 
 
@@ -113,11 +121,14 @@ def check_import_options(batch_size, limit, label_source, label_version, event_m
     validate_member(member)
 
 
-def start_import(engine, dataset_id, member, checksum, size):
+def start_import(engine, dataset_id, member, checksum, size, parser_version=VERSION):
     """Register (or resume) the artifact and open an ingestion job; returns (artifact id, parser version, job id).
 
-    A changed archive or an unknown parser version is rejected. Holding the exclusive lease proves no
-    earlier import worker is alive, so its 'running' jobs are marked interrupted."""
+    A changed archive, an unknown parser version or a second log format in the dataset is rejected.
+    Holding the exclusive lease proves no earlier import worker is alive, so its 'running' jobs are
+    marked interrupted."""
+    if parser_version not in VERSIONS:
+        raise ValueError("Unsupported parser version.")
     with Session(engine) as session, session.begin():
         dataset = session.scalar(select(Dataset).where(Dataset.id == dataset_id).with_for_update())
         if dataset is None or dataset.state == "archived":
@@ -128,19 +139,31 @@ def start_import(engine, dataset_id, member, checksum, size):
             )
         )
         if artifact is None:
+            formats = set(
+                session.scalars(
+                    select(SourceArtifact.parser_version).where(SourceArtifact.dataset_id == dataset_id)
+                )
+            )
+            if any(family(version) != family(parser_version) for version in formats if version in VERSIONS):
+                raise MixedFormatError("This dataset holds another log format; register a new dataset.")
             artifact = SourceArtifact(
                 dataset_id=dataset_id,
                 artifact_key=member,
                 sha256=checksum,
                 byte_length=size,
-                parser_version=VERSION,
+                parser_version=parser_version,
             )
             session.add(artifact)
             session.flush()
-        elif (artifact.sha256, artifact.byte_length) != (
-            checksum,
-            size,
-        ) or artifact.parser_version not in VERSIONS:
+        elif (
+            (artifact.sha256, artifact.byte_length)
+            != (
+                checksum,
+                size,
+            )
+            or artifact.parser_version not in VERSIONS
+            or family(artifact.parser_version) != family(parser_version)
+        ):
             raise ValueError("Artifact or parser changed; register a new dataset.")
         session.execute(
             update(ProcessingJob)
@@ -216,10 +239,10 @@ def store_batch(session, dataset_id, artifact_id, parser_version, records, label
                 parser_version=parser_version,
                 emit_index=0,
                 timestamp=r.timestamp,
-                raw_timestamp=r.attributes["printed_timestamp"],
+                raw_timestamp=r.raw_timestamp,
                 host=r.host,
-                service=r.attributes["component"],
-                severity=r.attributes["level"],
+                service=r.service,
+                severity=r.severity,
                 message=r.message,
                 attributes=dict(r.attributes, upload=event_metadata(r)) if event_metadata else r.attributes,
             )
@@ -234,19 +257,21 @@ def store_batch(session, dataset_id, artifact_id, parser_version, records, label
             )
         ).all()
     )
-    session.execute(
-        insert(GroundTruthLabel),
-        [
-            dict(
-                dataset_id=dataset_id,
-                event_id=event_ids[raw_ids[r.line_number]],
-                source=label_source,
-                version=label_version,
-                label=r.label,
-            )
-            for r in valid
-        ],
-    )
+    labelled = [r for r in valid if r.label is not None]  # formats without a label column store none
+    if labelled:
+        session.execute(
+            insert(GroundTruthLabel),
+            [
+                dict(
+                    dataset_id=dataset_id,
+                    event_id=event_ids[raw_ids[r.line_number]],
+                    source=label_source,
+                    version=label_version,
+                    label=r.label,
+                )
+                for r in labelled
+            ],
+        )
     return len(valid)
 
 
@@ -264,6 +289,7 @@ def _ingest_bgl(
     label_version="original",
     event_metadata=None,
     job_started=None,
+    parser_version=VERSION,
 ):
     """Import up to an absolute physical-line checkpoint; None means EOF.
 
@@ -280,7 +306,7 @@ def _ingest_bgl(
         if info.is_dir() or info.file_size > MAX_MEMBER_BYTES:
             raise ValueError("Invalid archive member size.")
         artifact_id, parser_version, job_id = start_import(
-            engine, dataset_id, member, checksum, info.file_size
+            engine, dataset_id, member, checksum, info.file_size, parser_version
         )
         try:
             if job_started:

@@ -4,12 +4,12 @@ server (the demo command starts one next to the app)."""
 import argparse
 from functools import partial
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import create_app
 from app.extensions import db
-from app.models import ProcessingJob
+from app.models import AnomalyOutput, ProcessingJob
 from app.services.window_detection import run_windows
 from scripts.run.supervision import configure_logging, log, reclaim_interrupted, serve
 
@@ -52,17 +52,35 @@ def execute_job(engine, candidate):
 
         result["alerts"] = generate_alerts(engine, dataset_id, result["run_id"])
         with Session(engine) as session, session.begin():
+            result["anomalies"] = session.scalar(
+                select(func.count())
+                .select_from(AnomalyOutput)
+                .where(AnomalyOutput.dataset_id == dataset_id, AnomalyOutput.run_id == result["run_id"])
+            )
             job = session.get(ProcessingJob, job_id)
             job.state = "completed"
             job.result = result
-    except Exception:
-        # Keep the reason for operators; the API still reports only the stable error code.
+    except Exception as error:
+        # Keep the reason for operators; the API still reports only a stable error code.
         log.exception("analysis job %s failed", job_id)
         with Session(engine) as session, session.begin():
             job = session.get(ProcessingJob, job_id)
             job.state = "failed"
-            job.error_code = "analysis_failed"
+            job.error_code = error_code(error)
     return True
+
+
+# Known detector refusals get their own code, so the interface can say why (for example a log that
+# covers only a few minutes cannot be split into training, validation and test periods).
+REFUSALS = {
+    "Insufficient observed train/validation/test windows.": "insufficient_data",
+    "Range too short for disjoint temporal splits.": "insufficient_data",
+    "No parsed events.": "no_events",
+}
+
+
+def error_code(error):
+    return REFUSALS.get(str(error), "analysis_failed") if isinstance(error, ValueError) else "analysis_failed"
 
 
 def tick(engine):
