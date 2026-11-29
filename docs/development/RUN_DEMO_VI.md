@@ -105,7 +105,7 @@ python -m scripts.run.worker
   - **Tổng quan** (trang mở đầu): số liệu chính, mục **Cần chú ý**, khối lượng log 48 giờ.
   - **Trình xem log**: cú pháp `host:R02-M1* level:ERROR -service:KERNEL "machine check"`, facet, Patterns,
     Insights, bộ lọc đã lưu, chế độ Trực tiếp.
-  - **Điều tra bất thường**: dòng thời gian theo detector và ngăn kéo bằng chứng.
+  - **Điều tra bất thường**: thẻ số, biểu đồ bất thường theo thời gian, cột bộ lọc, danh sách sự cố (mở ra để xem "vì sao", log mẫu, nút xem log và bằng chứng), bảng bất thường và lưới theo detector (thu gọn).
   - **Cảnh báo**: danh sách cảnh báo và luật cảnh báo.
   - **Chất lượng dữ liệu**: điểm chất lượng, 5 kiểm tra, lưới độ phủ theo giờ.
   - **Pipeline & job**: sơ đồ luồng dữ liệu, lưới job, nút chạy lại.

@@ -20,6 +20,7 @@ from app.contracts import (
     ZoneKey,
 )
 from app.demo import ANOMALIES, PRIORITIES
+from app.services import incidents
 from app.services.redaction import redact
 
 Record = dict[str, Any]  # one anomaly record (fixture or persisted), as served to the client
@@ -205,6 +206,12 @@ def query(args: Mapping[str, Any]) -> InvestigationState:
     sort = choice(args, "sort", "priority", {"priority", "count", "recent"}, "Invalid detector sort.")
     mode = choice(args, "mode", "severity", {"severity", "volume"}, "Invalid visualization mode.")
     requested = args.get("resolution", "auto")
+    statuses = (
+        args.getlist("incident_status") if hasattr(args, "getlist") else args.get("incident_status", [])
+    )
+    statuses = sorted({statuses} if isinstance(statuses, str) else set(statuses))
+    if any(s not in {"new", "open", "resolved"} for s in statuses):
+        raise QueryError("Invalid incident status.")
     return InvestigationState(
         source=source,
         range=cast(TimeRange, preset),
@@ -228,6 +235,7 @@ def query(args: Mapping[str, Any]) -> InvestigationState:
         sort=cast(DetectorSort, sort),
         mode=cast(ChartMode, mode),
         resolution="auto" if requested == "auto" else integer(requested, 60, 604800, "Resolution"),
+        incident_status=statuses,
     )
 
 
@@ -481,7 +489,20 @@ def build(state: InvestigationState) -> dict[str, Any]:
     first = (page - 1) * state["limit"]
     query_coverage = coverage(start, end, state["source"])
     zone = state["timezone"]
+    found = [fixture_incident_record(e) for e in results]
+    grouped = incidents.group(found)
+    listing = incidents.summarize(grouped, state["incident_status"])
+    incidents.decorate(listing["shown"], start, end, state["timezone"])
+    for incident in listing["shown"]:
+        lead = incident["lead"]
+        incident["samples"] = [f"{lead['time']} {lead['host']} {lead['service']}: {lead['message']}"]
     return dict(
+        incidents=listing,
+        incident_count=listing["total"],
+        affected_hosts=len({e["host"] for e in scope if e.get("host")}),
+        peak=incidents.peak(overall, [fixture_incident_record(e) for e in scope]),
+        chart=incidents.chart(overall, listing["shown"], start, end, None),
+        truncated=False,
         state=state,
         revision=REVISION,
         mode="demo",
@@ -505,6 +526,26 @@ def build(state: InvestigationState) -> dict[str, Any]:
         coverage=coverage_summary(state["source"], query_coverage, source_rows),
         empty_reason=empty_reason(state["source"], query_coverage),
         sources=SOURCES,
+    )
+
+
+def fixture_incident_record(event: Record) -> Record:
+    """A fixture anomaly in the shape the incident grouping reads; fixtures carry no alerts."""
+    moment = instant(event["timestamp"])
+    return dict(
+        id=event["id"],
+        start=moment,
+        end=moment,
+        host=event.get("host"),
+        service=event.get("service"),
+        severity=event["severity"],
+        detector=event["detector"],
+        detector_id=event["detector_id"],
+        score=event.get("score"),
+        evidence={k: event[k] for k in ("actual", "typical") if event.get(k)},
+        statuses=[],
+        message=event.get("message", ""),
+        time=event.get("time", ""),
     )
 
 

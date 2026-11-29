@@ -1,10 +1,12 @@
 """Investigation V2 adapter backed by bounded MySQL queries, never raw fixtures."""
 
+from collections import defaultdict
 from collections.abc import Mapping
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from math import ceil
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, Select, func, or_, select, text
 from werkzeug.datastructures import MultiDict
@@ -27,9 +29,11 @@ from app.models import (
     LogEvent as E,
 )
 from app.security import authorized_datasets, require_dataset
+from app.services import incidents
 from app.services.investigation import (
     PRIORITIES,
     RANGE_SECONDS,
+    ZONES,
     QueryError,
     cell_selected,
     display_time,
@@ -433,6 +437,141 @@ def evaluation_rows(dataset_id: int, run_ids: list[str]) -> list[Record]:
     return rows
 
 
+def incident_records(state: InvestigationState) -> tuple[list[Record], bool]:
+    """The selected anomalies in the shape the incident grouping reads, with their alert states."""
+    rows = db.session.execute(
+        base(state, selection=True)
+        .with_only_columns(
+            A.id,
+            A.anchor_time,
+            U.start_time,
+            U.end_time,
+            U.kind,
+            U.id,
+            HOST,
+            E.service,
+            E.message,
+            A.priority,
+            A.score,
+            A.evidence,
+            A.run_id,
+            D.detector_key,
+            D.id,
+        )
+        .order_by(A.anchor_time, A.id)
+        .limit(incidents.MAX_RECORDS + 1)
+    ).all()
+    truncated = len(rows) > incidents.MAX_RECORDS
+    rows = rows[: incidents.MAX_RECORDS]
+    dataset_id = dataset_id_of(state["source"])
+    statuses: dict[int, list[str]] = defaultdict(list)
+    ids = [row[0] for row in rows]
+    from app.domain import Alert
+
+    for first in range(0, len(ids), 1000):
+        for anomaly_id, status in db.session.execute(
+            select(Alert.anomaly_id, Alert.status).where(
+                Alert.dataset_id == dataset_id, Alert.anomaly_id.in_(ids[first : first + 1000])
+            )
+        ):
+            statuses[anomaly_id].append(status)
+    records = []
+    for (
+        anomaly_id,
+        anchor,
+        unit_start,
+        unit_end,
+        kind,
+        unit_id,
+        host,
+        service,
+        message,
+        priority,
+        score,
+        evidence,
+        run_id,
+        detector_key,
+        detector_id,
+    ) in rows:
+        records.append(
+            dict(
+                id=anomaly_identity(anomaly_id),
+                start=anchor,
+                end=max(anchor, unit_end or anchor),
+                host=redact(host),
+                service=redact(service),
+                severity=priority or "Unknown",
+                detector=detector_key,
+                detector_id=str(detector_id),
+                score=score,
+                evidence=redact(evidence) if isinstance(evidence, dict) else {},
+                statuses=statuses[anomaly_id],
+                message=redact(message[:1024]) if message else "",
+                run_id=run_id,
+                unit_id=unit_id,
+                unit_kind=kind,
+                window_minutes=round((unit_end - unit_start).total_seconds() / 60) if unit_end else None,
+            )
+        )
+    return records, truncated
+
+
+def clock(moment: datetime, zone: str) -> str:
+    return moment.astimezone(ZoneInfo(ZONES[zone])).strftime("%H:%M:%S")
+
+
+def enrich(items: list[Record], state: InvestigationState) -> None:
+    """Sample log lines and the run-relative rank of each listed incident's lead anomaly."""
+    from app.domain import DetectionPrediction as P
+    from app.models import UnitEvent
+
+    dataset_id = dataset_id_of(state["source"])
+    zone = state["timezone"]
+    for incident in items:
+        lead = incident["lead"]
+        if lead["unit_kind"] == "event":
+            incident["samples"] = [
+                f"{clock(lead['start'], zone)} {lead['host'] or ''} {lead['message']}".strip()
+            ]
+        else:
+            lines = db.session.execute(
+                select(E.timestamp, E.host, E.service, E.message)
+                .join(UnitEvent, (UnitEvent.dataset_id == E.dataset_id) & (UnitEvent.event_id == E.id))
+                .where(UnitEvent.dataset_id == dataset_id, UnitEvent.unit_id == lead["unit_id"])
+                .order_by(E.timestamp, E.id)
+                .limit(2)
+            ).all()
+            incident["samples"] = [
+                redact(f"{clock(moment, zone)} {host or ''} {service or ''} {text_[:200]}".replace("  ", " "))
+                for moment, host, service, text_ in lines
+            ]
+        if lead["evidence"].get("comparison") == "<" and lead["score"] is not None:
+            scored = select(func.count()).where(P.dataset_id == dataset_id, P.run_id == lead["run_id"])
+            total = db.session.scalar(scored) or 0
+            calmer = db.session.scalar(scored.where(P.score > lead["score"])) or 0
+            if total:
+                lead["more_unusual_than"] = round(calmer / total * 100)
+                incident["why"] = incidents.explain(lead)
+
+
+def log_volume(
+    state: InvestigationState, start: datetime, end: datetime, origin: int, duration: int, bins: int
+) -> list[int]:
+    """Parsed events per timeline bin over the whole dataset, for the faint context line."""
+    bucket = (func.timestampdiff(text("MICROSECOND"), EPOCH.replace(tzinfo=None), E.timestamp) - origin).op(
+        "DIV", precedence=100
+    )(duration * MICROSECONDS)
+    volume = [0] * bins
+    for index, n in db.session.execute(
+        select(bucket, func.count())
+        .where(E.dataset_id == dataset_id_of(state["source"]), E.timestamp >= start, E.timestamp < end)
+        .group_by(bucket)
+    ):
+        if 0 <= int(index) < bins:
+            volume[int(index)] = n
+    return volume
+
+
 def build(state: InvestigationState) -> dict[str, Any]:
     """The investigation view over persisted runs: timeline lanes, facets, one result page and coverage."""
     start, end = instant(state["start_time"]), instant(state["end_time"])
@@ -467,7 +606,20 @@ def build(state: InvestigationState) -> dict[str, Any]:
         for d in db.session.scalars(select(Dataset).where(Dataset.id.in_(authorized_datasets())))
     }
     zone = state["timezone"]
+    records, truncated = incident_records(state)
+    listing = incidents.summarize(incidents.group(records), state["incident_status"])
+    incidents.decorate(listing["shown"], start, end, state["timezone"])
+    enrich(listing["shown"], state)
+    affected = db.session.scalar(base(state).with_only_columns(func.count(func.distinct(HOST)))) or 0
     return dict(
+        incidents=listing,
+        incident_count=listing["total"],
+        affected_hosts=affected,
+        peak=incidents.peak(overall, records),
+        chart=incidents.chart(
+            overall, listing["shown"], start, end, log_volume(state, start, end, origin, duration, len(cells))
+        ),
+        truncated=truncated,
         state=dict(state, page=page, row_page=row_page),
         revision="mysql-runs-" + ",".join(state["run_id"]),
         mode="database",

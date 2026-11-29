@@ -312,25 +312,38 @@ account.
 
 ### 5. Anomaly investigation
 
-**Analysis → Anomaly investigation** shows what the detectors found.
+**Analysis → Anomaly investigation** shows what the detectors found, grouped into incidents.
 
 1. **Source** selects the dataset (or the synthetic demo source). **Time range** offers the full imported
-   range or shorter windows. **Display timezone** only changes how times are shown.
-2. Type in the search box or open **Entities**, **Priority** and **Detectors** to narrow the scope, then
-   choose **Apply**. **Clear filters** resets them.
-3. **Data coverage** tells you whether the selected interval was actually analysed. "Unknown" or missing
-   coverage means "not analysed", not "no anomalies".
-4. **Evaluation** shows precision, recall and F1 of the selected runs on the original test split, when
-   labels exist.
-5. **Anomaly activity** is a grid with one row per detector and one cell per time bin. A cell shows the
-   highest priority in it (L Low, M Medium, H High, C Critical) and the count. Hover or focus a cell for
-   the exact interval and breakdown. Click a cell, or use **Select range…**, **Zoom in**, **Zoom out** and
-   the arrows, to move through time; **Severity** and **Volume** switch what the cells show.
-6. **Results** lists the anomalies in scope, newest first. Click a row (or its arrow) to open the
+   range or shorter windows. **Display timezone** only changes how times are shown. Type in the search
+   box and choose **Apply**; **Clear filters** resets every filter.
+2. The **summary tiles** give the number of incidents (and how many still need attention), High/Critical
+   anomalies, affected hosts and the busiest time bin.
+3. **Anomalies over time** is a line of anomaly counts per time bin. Each point's shape gives its highest
+   priority (◆ Critical, ▲ High, ● Medium, ○ Low); shaded bands numbered #1, #2… are the incidents of
+   the list below. A sentence above the chart states the peak. Hover or focus a point for its interval,
+   click it or drag across the chart to select an interval, and use **Select range…**, **Zoom in**,
+   **Zoom out** and the arrows to move through time. On MySQL datasets **Show log volume** adds the
+   parsed events per bin as a dashed line.
+4. **Filters** (left) lists status, priority, detectors, hosts and components with their counts; ticking a
+   box applies it at once. Below 1024 px the column folds behind a **Filters** button.
+5. **Incidents** joins anomalies that happen together: time windows that overlap or follow each other
+   (on any host), or anomalies on the same host or component at most 10 minutes apart. An incident never
+   spans more than 60 minutes. The list shows open incidents first, then priority, then the newest. Open
+   one to read **Why** (the detector's stored numbers, for example "R02 logged 41 events in 5 minutes; the
+   threshold is 10"), why the anomalies were grouped, sample log lines, and the buttons **View anomalies**,
+   **View logs** (Log Explorer on that host and interval) and **Open evidence**. The status (New, In
+   progress, Resolved) follows the incident's alerts.
+6. **Anomalies** lists the anomalies in scope, newest first. Click a row (or its arrow) to open the
    **evidence drawer**: detection time, host, detector, unit and model run, the detected signal, the raw log
    lines that support it, the detector's features and threshold, and related anomalies by host, time or
    window. **Previous anomaly** and **Next anomaly** move through the results without closing the drawer.
-7. Export the results in scope as CSV from the results header.
+   Export the anomalies in scope as CSV from the header.
+7. **Detail by detector** (collapsed) is the grid with one row per detector and one cell per time bin
+   (L Low, M Medium, H High, C Critical and the count); **Severity** and **Volume** switch what the cells
+   show. **Data coverage** tells whether the interval was actually analysed ("unknown" means "not
+   analysed", not "no anomalies"), and **Evaluation** shows precision, recall and F1 of the selected runs on
+   the original test split, when labels exist.
 
 ### 6. Alerts
 

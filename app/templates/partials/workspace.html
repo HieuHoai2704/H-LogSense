@@ -4,6 +4,15 @@
   {% if c.coverage=='partial' %}<span class="partial-marker" aria-hidden="true">!</span>{% endif %}
 </a>
 {% endmacro %}
+{% macro facet(key, title, limit=8) %}
+{% set options = view.facets[key] %}
+{% if options %}
+<fieldset class="facet-group"><legend>{{ tr(title) }}</legend>
+  {% for option in options[:limit] %}<label class="facet-option"><input type="checkbox" form="filters" name="{{ key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}>{% if key == 'severity' %}<span class="facet-symbol severity-{{ option.value|lower }}" aria-hidden="true">{{ {'Critical':'◆','High':'▲','Medium':'●','Low':'○'}.get(option.value, '·') }}</span>{% endif %}<span>{{ tr(option.label) if key == "severity" else option.label }}</span><b>{{ option.count }}</b></label>{% endfor %}
+  {% if options|length > limit %}<details class="facet-more"><summary>{{ tr("{0} more", options|length - limit) }}</summary>{% for option in options[limit:] %}<label class="facet-option"><input type="checkbox" form="filters" name="{{ key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}><span>{{ option.label }}</span><b>{{ option.count }}</b></label>{% endfor %}</details>{% endif %}
+</fieldset>
+{% endif %}
+{% endmacro %}
 <form id="filters" method="get" class="scope-form">
   {% for run in view.state.run_id|default([]) %}<input type="hidden" name="run_id" value="{{ run }}">{% endfor %}
   {% if view.is_database %}<input type="hidden" name="runs_pinned" value="1">{% endif %}
@@ -21,32 +30,102 @@
   </div>
   <div class="filter-controls">
     <label class="search-label"><span class="sr-only">{{ tr("Search demo events") }}</span><input name="q" id="search" aria-label="{{ tr("Search demo events") }}" type="search" maxlength="200" value="{{ view.state.q }}" placeholder="{{ tr("Search messages, hosts, detectors…") }}"></label>
-    {% for title,keys in [('Entities',['host','service']),('Priority',['severity']),('Detectors',['detector'])] %}
-    <details class="filter-picker" id="picker-{{ keys[0] }}"><summary>{{ tr(title) }} <span>{{ view.state[keys[0]]|length + (view.state.service|length if keys[0]=='host' else 0) or tr('all') }}</span></summary>
-      <div class="filter-popover">
-        {% if keys[0]=='detector' %}<label>{{ tr("Find detector") }}<input type="search" id="detector-search" placeholder="{{ tr("Detector name") }}"></label>{% endif %}
-        {% for key in keys %}<fieldset><legend>{{ tr(key|title) }}</legend>{% for option in view.facets[key] %}<label class="facet-option"><input type="checkbox" name="{{ key }}" value="{{ option.value }}"{% if option.selected %} checked{% endif %}><span>{{ tr(option.label) if key == "severity" else option.label }}</span><b>{{ option.count }}</b></label>{% endfor %}</fieldset>{% endfor %}
-        <p>{{ tr("Counts exclude this facet’s own filter; all other global filters apply. Timeline selection is excluded.") }}</p><button type="button" class="apply-picker">{{ tr("Done") }}</button>
-      </div>
-    </details>
-    {% endfor %}
     <button class="primary" type="submit">{{ tr("Apply") }}</button>
-    <a href="{{ filter_url(host=[],service=[],severity=[],detector=[],q='') }}" data-workspace-link class="text-action">{{ tr("Clear filters") }}</a>
+    <a href="{{ filter_url(host=[],service=[],severity=[],detector=[],incident_status=[],q='') }}" data-workspace-link class="text-action">{{ tr("Clear filters") }}</a>
   </div>
 </form>
 {% if chips %}<div class="active-filters" aria-label="{{ tr("Applied filters") }}">{% for chip in chips %}<a href="{{ chip.url }}" data-workspace-link class="filter-chip" aria-label="Remove {{ chip.label }}">{{ chip.label }} <span aria-hidden="true">×</span></a>{% endfor %}</div>{% endif %}
-<details class="coverage-status" id="coverage-details"><summary>{{ tr("Data coverage:") }} <strong>{{ tr(view.coverage.status|replace('_',' ')) }}</strong><span>{{ tr(view.coverage.dataset) }} · {{ tr('MYSQL') if view.is_database else tr('DEMO') }}</span></summary>
-  <dl><div><dt>{{ tr("Dataset") }}</dt><dd>{{ tr(view.coverage.dataset) }} · {{ view.state.source }}</dd></div><div><dt>{{ tr("Coverage interval · UTC") }}</dt><dd>{{ tr(view.coverage.interval) }}</dd></div><div><dt>{{ tr('Last imported event · UTC') if view.is_database else tr('Last fixture record · UTC') }}</dt><dd>{{ view.coverage.last_event or tr('Unavailable') }}</dd></div><div><dt>{{ tr("Last processed event") }}</dt><dd>{{ tr('See selected run metadata; event-time completeness unknown') if view.is_database else tr('Unavailable — no processing pipeline connected') }}</dd></div><div><dt>{{ tr("Import / ingestion") }}</dt><dd>{{ tr(view.coverage.ingestion) }}</dd></div><div><dt>{{ tr("Analysis / model run") }}</dt><dd>{{ tr(view.coverage.analysis) }}</dd></div><div><dt>{{ tr("Data freshness") }}</dt><dd>{{ tr(view.coverage.freshness) }}</dd></div><div><dt>{{ tr("Raw / parsed / detection units") }}</dt><dd>{{ tr("Unavailable — anomaly fixture count is not a raw-log count") }}</dd></div></dl>
-</details>
-{% if view.is_database and view.evaluations %}<details class="coverage-status"><summary>{{ tr("Evaluation · selected runs · original test split") }}</summary><p>{{ tr("Metrics refer to each run's frozen test units, independent of current display filters. Event and window metrics are not interchangeable. Source time completeness remains unknown.") }}</p><div class="table-scroll"><table><thead><tr><th>{{ tr("Run") }}</th><th>{{ tr("Unit") }}</th><th>{{ tr("Precision") }}</th><th>{{ tr("Recall") }}</th><th>F1</th><th>{{ tr("Average precision · AUPRC") }}</th><th>FPR</th><th>{{ tr("Eligible units") }}</th></tr></thead><tbody>{% for report in view.evaluations %}<tr><td>{{ report.run_id }}</td><td>{{ report.metrics.unit }}</td>{% for key in ['precision','recall','f1','auprc_average_precision','fpr'] %}<td>{{ report.metrics[key]|round(4) if report.metrics[key] is not none else tr('Unavailable') }}</td>{% endfor %}<td>{{ report.metrics.eligible_units }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
-<section class="panel timeline-panel mode-{{ view.state.mode }}" aria-labelledby="timeline-title">
-  <header class="panel-heading"><div><h2 id="timeline-title">{{ tr("Anomaly activity") }}</h2><p><strong>{{ view.scope_count }}</strong> {{ tr("anomalies in scope ·") }} <strong>{{ view.high_critical_count }}</strong> {{ tr("High / Critical") }}</p></div><div class="mode-switch" aria-label="{{ tr("Timeline display mode") }}"><button type="button" data-mode="severity" aria-pressed="{{ 'true' if view.state.mode=='severity' else 'false' }}">{{ tr("Severity") }}</button><button type="button" data-mode="volume" aria-pressed="{{ 'true' if view.state.mode=='volume' else 'false' }}">{{ tr("Volume") }}</button></div></header>
+
+<section class="incident-stats" aria-label="{{ tr("Summary") }}">
+  <div class="stat-tile"><span>{{ tr("Incidents") }}</span><strong>{{ view.incidents.total }}</strong><small>{{ plural(view.incidents.open, "{0} needs attention", "{0} need attention") }}</small></div>
+  <div class="stat-tile"><span>{{ tr("High / Critical") }}</span><strong class="severity-critical">{{ view.high_critical_count }}</strong><small>{{ plural(view.scope_count, "of {0} anomaly", "of {0} anomalies") }}</small></div>
+  <div class="stat-tile"><span>{{ tr("Affected hosts") }}</span><strong>{{ view.affected_hosts }}</strong><small>{{ tr("in this scope") }}</small></div>
+  <div class="stat-tile"><span>{{ tr("Anomaly peak") }}</span>{% if view.peak %}<strong class="stat-time">{{ view.peak.cell.full_label.split(' – ')[0][:17] }}</strong><small>{{ plural(view.peak.cell.count, "{0} anomaly", "{0} anomalies") }}</small>{% else %}<strong>—</strong><small>{{ tr("No anomalies") }}</small>{% endif %}</div>
+</section>
+
+<section class="panel trend-panel" aria-labelledby="trend-title">
+  <header class="panel-heading"><div><h2 id="trend-title">{{ tr("Anomalies over time") }}</h2>
+    <p class="trend-summary">{% if view.peak %}{{ plural(view.incidents.total, "{0} incident in this scope.", "{0} incidents in this scope.") }} {{ plural(view.peak.cell.count, "The peak is {0} with {1} anomaly", "The peak is {0} with {1} anomalies", view.peak.cell.full_label.split(' – ')[0][:17], view.peak.cell.count) }}{% if view.peak.host %}{{ tr(", mostly on {0}", view.peak.host) }}{% endif %}.{% else %}{{ tr("No anomalies in this scope.") }}{% endif %}</p></div>
+    <div class="trend-legend"><span><b aria-hidden="true">◆</b> {{ tr("Critical") }}</span><span><b aria-hidden="true">▲</b> {{ tr("High") }}</span><span><b aria-hidden="true">●</b> {{ tr("Medium") }}</span><span><b aria-hidden="true">○</b> {{ tr("Low") }}</span>{% if view.chart.volume %}<label class="volume-toggle"><input type="checkbox" id="volume-toggle"> {{ tr("Show log volume") }}</label>{% endif %}</div>
+  </header>
   <div class="timeline-toolbar">
     <div class="time-navigation"><button type="button" data-nav="previous" aria-label="{{ tr("Previous time window") }}">‹</button><button type="button" data-nav="next" aria-label="{{ tr("Next time window") }}">›</button><button type="button" id="range-selection-toggle" aria-expanded="false" aria-controls="range-selection-form">{{ tr("Select range…") }}</button><button type="button" data-nav="in">{{ tr("Zoom in") }}</button><button type="button" data-nav="out">{{ tr("Zoom out") }}</button><button type="button" data-nav="reset">{{ tr("Reset zoom") }}</button></div>
-    <span>{{ 'Auto' if view.state.resolution=='auto' else 'Manual' }} {{ tr("resolution:") }} {{ view.timeline.resolution // 60 }} {{ tr("min ·") }} {{ view.timeline.bins }} {{ tr("bins") }}</span>
+    <span class="time-caption">{{ view.range_label }}</span>
   </div>
   <div id="range-selection-form" class="custom-range" hidden><label>{{ tr("Selection start (UTC)") }}<input id="selection-input-start" type="datetime-local" step="1" value="{{ view.state.start_time[:19] }}"></label><label>{{ tr("Selection end (UTC)") }}<input id="selection-input-end" type="datetime-local" step="1" value="{{ view.state.end_time[:19] }}"></label><button type="button" id="select-exact-range">{{ tr("Select interval") }}</button></div>
-  <p class="time-caption">{{ view.range_label }}</p>
+  <div class="trend-chart{% if view.state.selection_start %} has-selection{% endif %}" style="--bins:{{ view.timeline.bins }}">
+    <span class="trend-axis trend-max" aria-hidden="true">{{ view.chart.maximum }}</span><span class="trend-axis trend-zero" aria-hidden="true">0</span>
+    <div class="trend-plot">
+      {% for band in view.chart.bands %}<span class="incident-band" style="left:{{ band.left }}%;width:{{ band.width }}%" aria-hidden="true"><i>#{{ band.number }}</i></span>{% endfor %}
+      <svg class="trend-lines" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {% if view.chart.volume %}<polyline class="volume-line" points="{{ view.chart.volume.points }}"></polyline>{% endif %}
+        <polyline class="anomaly-line" points="{{ view.chart.points }}"></polyline>
+      </svg>
+      <div class="heat-row chart-row" aria-label="{{ tr("Anomaly bins. Arrow keys move; Enter selects; Shift and arrow extends a range.") }}"><div class="heat-cells chart-bins">{% for bin in view.chart.bins %}{% set c = bin.cell %}<a href="{{ filter_url(selection_start='' if c.selected else c.start, selection_end='' if c.selected else c.end, selection_detector='') }}" data-workspace-link data-cell data-start="{{ c.start }}" data-end="{{ c.end }}" data-detector="" data-count="{{ c.count }}" data-priority="{{ c.priority }}" data-volume="{{ c.volume }}" data-coverage="{{ c.coverage }}" data-breakdown="{{ c.severity|tojson|forceescape }}" data-label="{{ c.full_label }}" class="chart-bin{% if c.selected %} selected-cell{% endif %}" aria-current="{{ 'true' if c.selected else 'false' }}" aria-label="{{ c.full_label }} · {{ plural(c.count, '{0} anomaly', '{0} anomalies') }}{% if c.priority %} · {{ tr(['','Low','Medium','High','Critical'][c.priority]) }}{% endif %}" tabindex="-1">{% if bin.shape %}<span class="trend-marker marker-{{ bin.shape }}" style="bottom:{{ bin.y }}%" aria-hidden="true">{{ bin.symbol }}</span>{% endif %}</a>{% endfor %}</div></div>
+    </div>
+    <div class="trend-ticks" aria-hidden="true">{% for bin in view.chart.bins %}<span>{{ bin.cell.label if loop.first or loop.index0 % ([1,((view.timeline.bins * 70 / view.state.width)|round(0,'ceil')|int)]|max)==0 else '' }}</span>{% endfor %}</div>
+  </div>
+  <div id="bin-inspector" class="bin-inspector" aria-live="polite">{{ tr("Hover or focus a point for its interval and anomaly count. Drag across the chart to select a range.") }}</div>
+  {% if view.state.selection_start %}<div class="selection-banner"><span>{{ tr("Selected:") }} <strong>{{ view.state.selection_start }} – {{ view.state.selection_end }}</strong>{% if view.state.selection_detector %} · {{ view.state.selection_detector }}{% endif %}</span><div><a href="{{ filter_url(selection_start='',selection_end='',selection_detector='') }}" data-workspace-link>{{ tr("Clear timeline selection") }}</a><button type="button" data-nav="selection">{{ tr("Zoom to selection") }}</button></div></div>{% endif %}
+</section>
+
+<div class="incident-layout">
+  <button type="button" class="facet-rail-toggle" aria-expanded="false" aria-controls="facet-rail">{{ tr("Filters") }} · {{ chips|length }}</button>
+  <aside class="facet-rail" id="facet-rail" aria-label="{{ tr("Filters") }}">
+    <h2>{{ tr("Filters") }}</h2>
+    <fieldset class="facet-group"><legend>{{ tr("Status") }}</legend>
+      {% for option in view.incidents.status_counts %}<label class="facet-option"><input type="checkbox" form="filters" name="incident_status" value="{{ option.value }}"{% if option.selected %} checked{% endif %}><span>{{ tr(option.label) }}</span><b>{{ option.count }}</b></label>{% endfor %}
+    </fieldset>
+    {{ facet('severity', 'Priority') }}
+    {{ facet('detector', 'Detectors') }}
+    {{ facet('host', 'Hosts') }}
+    {{ facet('service', 'Components') }}
+  </aside>
+  <section class="panel incident-panel" aria-labelledby="incidents-title">
+    <header class="panel-heading"><div><h2 id="incidents-title" tabindex="-1">{{ tr("Incidents") }} <span>{{ view.incidents.total }}</span></h2>
+      <p>{{ tr("Anomalies in overlapping time windows, or on the same host or component at most 10 minutes apart, form one incident of at most 60 minutes. Order: needs attention, priority, newest.") }}</p></div></header>
+    {% if view.truncated %}<p class="evidence-note">{{ tr("Only the first {0} anomalies of this scope were grouped. Narrow the time range or filters.", 5000) }}</p>{% endif %}
+    <ol class="incident-list">
+    {% for inc in view.incidents.shown %}
+      <li class="incident" data-incident="{{ inc.id }}">
+        <button type="button" class="incident-row" aria-expanded="false" aria-controls="detail-{{ inc.id }}" data-incident-toggle>
+          <span class="incident-caret" aria-hidden="true">▸</span><span class="incident-number">#{{ inc.number }}</span>
+          <span class="incident-severity severity-{{ inc.severity|lower }}"><span aria-hidden="true">{{ inc.symbol }}</span> {{ tr(inc.severity) }}</span>
+          <span class="incident-title">{{ say(inc.title) }}</span>
+          <span class="incident-status status-{{ inc.status }}">{{ tr({'new':'New','open':'In progress','resolved':'Resolved'}[inc.status]) }}</span>
+          <span class="incident-time"><time datetime="{{ inc.start_iso }}">{{ inc.time_label }}</time></span>
+          <span class="incident-count">{{ plural(inc.count, "{0} anomaly", "{0} anomalies") }}</span>
+        </button>
+        <div class="incident-detail" id="detail-{{ inc.id }}" hidden>
+          <p class="incident-why"><strong>{{ tr("Why:") }}</strong> {% for line in inc.why %}{{ say(line) }} {% endfor %}</p>
+          <p class="incident-meta">{{ tr("Grouped by:") }} {% for reason in inc.reasons %}{{ tr(reason) }}{{ '; ' if not loop.last }}{% endfor %} · {{ tr("Detectors:") }} {% for name, n in inc.detectors %}{{ name }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}{% if inc.hosts %} · {{ tr("Hosts:") }} {% for name, n in inc.hosts[:3] %}{{ name }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}{% if inc.hosts|length > 3 %} {{ tr("+{0} more", inc.hosts|length - 3) }}{% endif %}{% endif %}</p>
+          {% if inc.samples %}<pre class="incident-sample" aria-label="{{ tr("Sample log lines") }}">{{ inc.samples|join('\n') }}</pre>{% endif %}
+          <div class="incident-actions">
+            <a class="button" data-workspace-link href="{{ filter_url(selection_start=inc.selection_start, selection_end=inc.selection_end, selection_detector='') }}#events-title">{{ plural(inc.count, "View {0} anomaly", "View {0} anomalies") }}</a>
+            {% if view.is_database %}<a class="button" href="{{ url_for('dashboard', workspace='logs', dataset_id=view.state.source[3:], start_time=inc.log_start, end_time=inc.log_end, host=inc.hosts[0][0] if inc.hosts|length == 1 else none) }}">{{ tr("View logs") }}</a>{% endif %}
+            <button type="button" data-event-id="{{ inc.lead.id }}">{{ tr("Open evidence") }}</button>
+          </div>
+        </div>
+      </li>
+    {% else %}
+      <li class="empty-state"><strong>{{ tr("No incidents match these filters.") }}</strong><p>{{ tr("Remove a filter or widen the time range.") }}</p><a data-workspace-link href="{{ filter_url(host=[],service=[],severity=[],detector=[],incident_status=[],q='') }}">{{ tr("Clear filters and timeline selection") }}</a></li>
+    {% endfor %}
+    </ol>
+    {% if view.incidents.total > view.incidents.shown|length %}<p class="evidence-note">{{ tr("Showing the first {0} of {1} incidents. Narrow the filters to see the rest.", view.incidents.shown|length, view.incidents.total) }}</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel investigation" aria-labelledby="events-title">
+  <header class="panel-heading"><div><h2 id="events-title" tabindex="-1">{{ tr("Anomalies") }} <span>{{ view.result_count }}</span></h2><p>{{ view.result_count }} {{ tr("in") }} {{ 'selection' if view.state.selection_start else 'scope' }} / {{ view.scope_count }} {{ tr("in scope · newest first") }}</p></div><a class="button" id="export-button" href="{{ url_for('anomalies.export', revision=view.revision, **view.state) }}">{{ tr("Export scoped CSV") }}</a></header>
+  <div class="table-scroll" tabindex="0" aria-label="{{ tr("Investigation results") }}"><table><thead><tr><th>{{ tr("Time / event") }}</th><th>{{ tr("Priority") }}</th><th>{{ tr("Signal") }}</th><th>{{ tr("Host / service") }}</th><th class="detector-column">{{ tr("Detector") }}</th><th><span class="sr-only">{{ tr("Inspect") }}</span></th></tr></thead><tbody>
+  {% for event in view.events %}<tr data-row-id="{{ event.id }}"><td><time datetime="{{ event.timestamp }}">{{ event.display_time[12:20] }}</time><small>{{ event.id }}</small></td><td><span class="severity severity-{{ event.severity|lower }}">{{ tr(event.severity) }}</span></td><td class="message-cell"><button class="message-button" data-event-id="{{ event.id }}">{{ event.message }}</button></td><td>{{ event.host or tr('Unavailable') }}<small>{{ event.service or tr('Unavailable') }}</small></td><td class="detector-column">{{ event.detector }}</td><td><button data-event-id="{{ event.id }}" class="inspect-button" aria-label="{{ tr('Inspect {0}', event.id) }}">{{ tr("Inspect →") }}</button></td></tr>{% else %}<tr><td colspan="6" class="empty-state"><strong>{{ tr(view.empty_reason) }}</strong><p>{{ tr("Keep the current source and adjust filters or the interval.") }}</p><a data-workspace-link href="{{ filter_url(host=[],service=[],severity=[],detector=[],incident_status=[],q='') }}">{{ tr("Clear filters and timeline selection") }}</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  <footer class="table-footer"><span>{{ tr("Page {0} of {1} · {2} displayed / {3} matching", view.state.page, view.page_count, view.events|length, view.result_count) }}</span><div>{% if view.state.page>1 %}<a data-workspace-link href="{{ filter_url(page=view.state.page-1) }}">{{ tr("Previous") }}</a>{% endif %}{% if view.state.page<view.page_count %}<a data-workspace-link href="{{ filter_url(page=view.state.page+1) }}">{{ tr("Next") }}</a>{% endif %}</div><span>{{ tr("Scores rank unusual behavior; they do not establish a root cause.") }}</span></footer>
+</section>
+
+<details class="panel timeline-panel mode-{{ view.state.mode }} collapsible-panel" id="detector-lanes">
+  <summary class="panel-heading"><div><h2 id="timeline-title">{{ tr("Detail by detector") }}</h2><p><strong>{{ view.scope_count }}</strong> {{ tr("anomalies in scope ·") }} <strong>{{ view.high_critical_count }}</strong> {{ tr("High / Critical") }}</p></div></summary>
+  <div class="lanes-toolbar"><div class="mode-switch" aria-label="{{ tr("Timeline display mode") }}"><button type="button" data-mode="severity" aria-pressed="{{ 'true' if view.state.mode=='severity' else 'false' }}">{{ tr("Severity") }}</button><button type="button" data-mode="volume" aria-pressed="{{ 'true' if view.state.mode=='volume' else 'false' }}">{{ tr("Volume") }}</button></div><span>{{ 'Auto' if view.state.resolution=='auto' else 'Manual' }} {{ tr("resolution:") }} {{ view.timeline.resolution // 60 }} {{ tr("min ·") }} {{ view.timeline.bins }} {{ tr("bins") }}</span></div>
   <div class="timeline-scroll" tabindex="0" aria-label="{{ tr("Timeline chart; horizontal scrolling available") }}">
     <div class="timeline-chart" style="--bins:{{ view.timeline.bins }}" id="timeline-grid" aria-label="{{ tr("Anomaly bins. Arrow keys move; Enter selects; Shift and arrow extends a range.") }}">
       <div class="heat-row axis-row"><span class="lane-name">{{ tr("Detector") }}</span><div class="heat-cells">{% for c in view.timeline.overall %}<span class="axis-label">{{ c.label if loop.first or loop.index0 % ([1,((view.timeline.bins * 70 / view.state.width)|round(0,'ceil')|int)]|max)==0 else '' }}</span>{% endfor %}</div></div>
@@ -54,15 +133,11 @@
       {% for group in view.timeline.lanes|groupby('group') %}<details class="detector-group" data-group="{{ group.grouper }}" open><summary>{{ group.grouper }} · {{ group.list|length }} {{ tr("detectors") }}</summary>{% for lane in group.list %}<div class="heat-row"><strong class="lane-name" title="{{ lane.name }}">{{ lane.name }} <span>{{ lane.count }}</span></strong><div class="heat-cells">{% for c in lane.cells %}{{ cell(c,lane.id) }}{% endfor %}</div></div>{% endfor %}</details>{% endfor %}
     </div>
   </div>
-  <div id="bin-inspector" class="bin-inspector" aria-live="polite">{{ tr("Focus or hover a bin for its exact interval, count, priority breakdown and coverage.") }}</div>
   <div class="chart-footer"><div id="severity-legend"{% if view.state.mode!='severity' %} hidden{% endif %}>{% for level in ['Low','Medium','High','Critical'] %}<span class="legend-item"><i class="legend-color priority-{{ loop.index }}"></i>{{ level[0] }} {{ tr(level) }}</span>{% endfor %}<span>{{ tr("Color = highest priority") }}</span></div><div id="volume-legend"{% if view.state.mode!='volume' %} hidden{% endif %}>{% for step in view.timeline.volume_scale %}<span class="legend-item"><i class="legend-color volume-{{ step.band }}"></i>{{ step.lower }}{% if step.lower!=step.upper %}–{{ step.upper }}{% endif %}</span>{% endfor %}<span>{{ tr("Count · log scale · max") }} {{ view.timeline.volume_max }} {{ tr("· relative to this scope") }}</span></div><span>{{ tr('0 complete bin · ! missing · — coverage unknown/unprocessed') if view.is_database else tr('0 complete fixture bin · ! missing · — no output/data') }}</span></div>
   <div class="detector-controls"><label>{{ tr("Sort detectors") }} <select id="row-sort" aria-label="{{ tr("Sort detectors") }}">{% for value,label in [('priority','Maximum priority'),('count','Anomaly count'),('recent','Most recent anomaly')] %}<option value="{{ value }}"{% if value==view.state.sort %} selected{% endif %}>{{ tr(label) }}</option>{% endfor %}</select></label><span>{{ tr("Showing") }} {{ view.timeline.lanes|length }} {{ tr("of") }} {{ view.row_count }} {{ tr("detectors") }}</span>{% if view.row_page_count>1 %}<a data-workspace-link href="{{ filter_url(row_page=[1,view.state.row_page-1]|max) }}">{{ tr("Previous detector rows") }}</a><a data-workspace-link href="{{ filter_url(row_page=[view.row_page_count,view.state.row_page+1]|min) }}">{{ tr("Next detector rows") }}</a>{% endif %}</div>
-</section>
-<section class="panel investigation" aria-labelledby="events-title">
-  <header class="panel-heading"><div><h2 id="events-title" tabindex="-1">{{ tr("Results") }} <span>{{ view.result_count }}</span></h2><p>{{ view.result_count }} {{ tr("in") }} {{ 'selection' if view.state.selection_start else 'scope' }} / {{ view.scope_count }} {{ tr("in scope · newest first") }}</p></div><a class="button" id="export-button" href="{{ url_for('anomalies.export', revision=view.revision, **view.state) }}">{{ tr("Export scoped CSV") }}</a></header>
-  {% if view.state.selection_start %}<div class="selection-banner"><span>{{ tr("Selected:") }} <strong>{{ view.state.selection_start }} – {{ view.state.selection_end }}</strong>{% if view.state.selection_detector %} · {{ view.state.selection_detector }}{% endif %}</span><div><a href="{{ filter_url(selection_start='',selection_end='',selection_detector='') }}" data-workspace-link>{{ tr("Clear timeline selection") }}</a><button type="button" data-nav="selection">{{ tr("Zoom to selection") }}</button></div></div>{% endif %}
-  <div class="table-scroll" tabindex="0" aria-label="{{ tr("Investigation results") }}"><table><thead><tr><th>{{ tr("Time / event") }}</th><th>{{ tr("Priority") }}</th><th>{{ tr("Signal") }}</th><th>{{ tr("Host / service") }}</th><th class="detector-column">{{ tr("Detector") }}</th><th><span class="sr-only">{{ tr("Inspect") }}</span></th></tr></thead><tbody>
-  {% for event in view.events %}<tr data-row-id="{{ event.id }}"><td><time datetime="{{ event.timestamp }}">{{ event.display_time[12:20] }}</time><small>{{ event.id }}</small></td><td><span class="severity severity-{{ event.severity|lower }}">{{ tr(event.severity) }}</span></td><td class="message-cell"><button class="message-button" data-event-id="{{ event.id }}">{{ event.message }}</button></td><td>{{ event.host or tr('Unavailable') }}<small>{{ event.service or tr('Unavailable') }}</small></td><td class="detector-column">{{ event.detector }}</td><td><button data-event-id="{{ event.id }}" class="inspect-button" aria-label="{{ tr('Inspect {0}', event.id) }}">{{ tr("Inspect →") }}</button></td></tr>{% else %}<tr><td colspan="6" class="empty-state"><strong>{{ tr(view.empty_reason) }}</strong><p>{{ tr("Keep the current source and adjust filters or the interval.") }}</p><a data-workspace-link href="{{ filter_url(host=[],service=[],severity=[],detector=[],q='') }}">{{ tr("Clear filters and timeline selection") }}</a></td></tr>{% endfor %}
-  </tbody></table></div>
-  <footer class="table-footer"><span>{{ tr("Page {0} of {1} · {2} displayed / {3} matching", view.state.page, view.page_count, view.events|length, view.result_count) }}</span><div>{% if view.state.page>1 %}<a data-workspace-link href="{{ filter_url(page=view.state.page-1) }}">{{ tr("Previous") }}</a>{% endif %}{% if view.state.page<view.page_count %}<a data-workspace-link href="{{ filter_url(page=view.state.page+1) }}">{{ tr("Next") }}</a>{% endif %}</div><span>{{ tr("Scores rank unusual behavior; they do not establish a root cause.") }}</span></footer>
-</section>
+</details>
+
+<details class="coverage-status" id="coverage-details"><summary>{{ tr("Data coverage:") }} <strong>{{ tr(view.coverage.status|replace('_',' ')) }}</strong><span>{{ tr(view.coverage.dataset) }} · {{ tr('MYSQL') if view.is_database else tr('DEMO') }}</span></summary>
+  <dl><div><dt>{{ tr("Dataset") }}</dt><dd>{{ tr(view.coverage.dataset) }} · {{ view.state.source }}</dd></div><div><dt>{{ tr("Coverage interval · UTC") }}</dt><dd>{{ tr(view.coverage.interval) }}</dd></div><div><dt>{{ tr('Last imported event · UTC') if view.is_database else tr('Last fixture record · UTC') }}</dt><dd>{{ view.coverage.last_event or tr('Unavailable') }}</dd></div><div><dt>{{ tr("Last processed event") }}</dt><dd>{{ tr('See selected run metadata; event-time completeness unknown') if view.is_database else tr('Unavailable — no processing pipeline connected') }}</dd></div><div><dt>{{ tr("Import / ingestion") }}</dt><dd>{{ tr(view.coverage.ingestion) }}</dd></div><div><dt>{{ tr("Analysis / model run") }}</dt><dd>{{ tr(view.coverage.analysis) }}</dd></div><div><dt>{{ tr("Data freshness") }}</dt><dd>{{ tr(view.coverage.freshness) }}</dd></div><div><dt>{{ tr("Raw / parsed / detection units") }}</dt><dd>{{ tr("Unavailable — anomaly fixture count is not a raw-log count") }}</dd></div></dl>
+</details>
+{% if view.is_database and view.evaluations %}<details class="coverage-status"><summary>{{ tr("Evaluation · selected runs · original test split") }}</summary><p>{{ tr("Metrics refer to each run's frozen test units, independent of current display filters. Event and window metrics are not interchangeable. Source time completeness remains unknown.") }}</p><div class="table-scroll"><table><thead><tr><th>{{ tr("Run") }}</th><th>{{ tr("Unit") }}</th><th>{{ tr("Precision") }}</th><th>{{ tr("Recall") }}</th><th>F1</th><th>{{ tr("Average precision · AUPRC") }}</th><th>FPR</th><th>{{ tr("Eligible units") }}</th></tr></thead><tbody>{% for report in view.evaluations %}<tr><td>{{ report.run_id }}</td><td>{{ report.metrics.unit }}</td>{% for key in ['precision','recall','f1','auprc_average_precision','fpr'] %}<td>{{ report.metrics[key]|round(4) if report.metrics[key] is not none else tr('Unavailable') }}</td>{% endfor %}<td>{{ report.metrics.eligible_units }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}

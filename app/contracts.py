@@ -81,6 +81,7 @@ class _InvestigationScope(TypedDict):
     sort: DetectorSort
     mode: ChartMode
     resolution: int | Literal["auto"]
+    incident_status: list[str]  # "new", "open" or "resolved"; empty lists every incident
 
 
 class InvestigationState(_InvestigationScope, total=False):

@@ -14,6 +14,9 @@ let dirty = false, editVersion = 0;
 let selectedId = null;
 let drag = null, suppressClick = false, keyboardAnchor = null, toastTimer, resizeTimer;
 let viewMode = applied.mode;
+// Incident rows the reader expanded, the log volume line and a heading to focus survive fragment reloads.
+const openIncidents = new Set();
+let showVolume = false, focusAfterLoad = null;
 
 function params(state) {
   const values = new URLSearchParams();
@@ -48,7 +51,7 @@ function notify(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
 }
 function plotWidth() {
-  const width = document.querySelector(".overall-row .heat-cells")?.getBoundingClientRect().width || 1000;
+  const width = document.querySelector(".chart-bins")?.getBoundingClientRect().width || document.querySelector(".overall-row .heat-cells")?.getBoundingClientRect().width || 1000;
   return Math.max(240, Math.min(4000, Math.round(width)));
 }
 function applyMode(mode, updateURL = false) {
@@ -73,6 +76,17 @@ function initializeChart() {
   const zoom = document.querySelector('[data-nav="in"]');
   if (zoom) zoom.disabled = Date.parse(applied.end_time)-Date.parse(applied.start_time) <= 60000;
   applyMode(viewMode);
+  initializeIncidents();
+}
+function setIncident(button, open) {
+  button.setAttribute("aria-expanded", String(open));
+  button.querySelector(".incident-caret").textContent = open ? "▾" : "▸";
+  document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+}
+function initializeIncidents() {
+  mount.querySelectorAll("[data-incident-toggle]").forEach(button => setIncident(button, openIncidents.has(button.closest("[data-incident]").dataset.incident)));
+  const chart = mount.querySelector(".trend-chart"); chart?.classList.toggle("show-volume", showVolume);
+  const toggle = document.getElementById("volume-toggle"); if (toggle) toggle.checked = showVolume;
 }
 function focusDescriptor() {
   const element = document.activeElement;
@@ -143,6 +157,8 @@ async function load(url, historyMode = "push") {
       ? tn(data.result_count, "Query ready · {0} result · {1} ms · {2} · Unapplied filter changes", "Query ready · {0} results · {1} ms · {2} · Unapplied filter changes", data.result_count, data.query_ms, backend)
       : tn(data.result_count, "Query ready · {0} result · {1} ms · {2}", "Query ready · {0} results · {1} ms · {2}", data.result_count, data.query_ms, backend);
     restoreFocus(focus);
+    if (focusAfterLoad) { const heading = document.getElementById(focusAfterLoad); heading?.focus({preventScroll: true}); heading?.scrollIntoView({block: "start"}); focusAfterLoad = null; }
+    if (Number.isFinite(data.incident_count)) status.textContent = tn(data.incident_count, "{0} incident", "{0} incidents", data.incident_count) + " · " + status.textContent;
   } catch (error) {
     if ((error.name !== "AbortError" || timedOut) && ticket === sequence) {
       dirty = true;
@@ -237,6 +253,9 @@ document.addEventListener("input", event => {
 });
 document.addEventListener("change", event => {
   const field = event.target;
+  if (field.id === "volume-toggle") { showVolume = field.checked; mount.querySelector(".trend-chart")?.classList.toggle("show-volume", showVolume); return; }
+  // Facet rail checkboxes belong to the filter form and apply at once.
+  if (field.type === "checkbox" && field.form?.id === "filters") { load(formURL()); return; }
   if (field.id === "row-sort") { const url = stateURL(); url.searchParams.set("sort", field.value); url.searchParams.delete("row_page"); load(url); return; }
   if (field.form?.id !== "filters" || field.tagName !== "SELECT") return;
   if (field.name === "range" && field.value === "custom") { document.getElementById("custom-range").hidden = false; markDirty(); return; }
@@ -254,8 +273,18 @@ document.addEventListener("click", event => {
     event.preventDefault();
     if (suppressClick) return;
     if (dirty && link.hasAttribute("data-cell")) { notify(t("Apply or revert filters before selecting a bin.")); return; }
-    load(new URL(link.href)); return;
+    const next = new URL(link.href);
+    if (next.hash) { focusAfterLoad = next.hash.slice(1); next.hash = ""; }
+    load(next); return;
   }
+  const incident = target.closest("[data-incident-toggle]");
+  if (incident) {
+    const id = incident.closest("[data-incident]").dataset.incident, open = incident.getAttribute("aria-expanded") !== "true";
+    if (open) openIncidents.add(id); else openIncidents.delete(id);
+    setIncident(incident, open); return;
+  }
+  const rail = target.closest(".facet-rail-toggle");
+  if (rail) { const box = document.getElementById("facet-rail"), open = !box.classList.contains("open"); box.classList.toggle("open", open); rail.setAttribute("aria-expanded", String(open)); return; }
   const inspect = target.closest("[data-event-id]"); if (inspect) { openDetail(inspect.dataset.eventId, inspect); return; }
   // A click anywhere on a result row (not on its own links or buttons) opens its evidence.
   const row = target.closest("tr[data-row-id]");

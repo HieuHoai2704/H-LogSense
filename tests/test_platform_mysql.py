@@ -617,3 +617,34 @@ class PlatformMySQLTests(unittest.TestCase):
             self.client.get(f"/api/v1/investigation?source=db-{self.dataset_id}&range=custom").status_code,
             400,
         )
+
+    def test_23_incidents_group_window_anomalies_and_follow_alert_states(self):
+        ingest_bgl(self.engine, self.dataset_id, self.window_source())
+        result = run_windows(self.engine, self.dataset_id, "test-window-rule", {"detector": "rule"})
+        self.login()
+        url = f"/api/v1/investigation?source=db-{self.dataset_id}"
+        data = self.client.get(url).json
+        self.assertGreater(data["scope_count"], 0)
+        self.assertGreater(data["incident_count"], 0)
+        self.assertLess(data["incident_count"], data["scope_count"])  # adjacent windows join
+        self.assertNotIn("incidents", data)
+        html = data["html"]
+        self.assertRegex(html, r"logged \d+ events in 5 minutes; the threshold is")
+        self.assertIn('class="incident-sample"', html)  # sampled raw lines of the lead window
+        self.assertIn('id="volume-toggle"', html)  # parsed-event volume is available on MySQL
+        self.assertIn("status-new", html)
+        self.assertIn(f"/?workspace=logs&amp;dataset_id={self.dataset_id}", html)
+        with self.session.begin():
+            self.session.add(
+                AlertRule(
+                    dataset_id=self.dataset_id,
+                    name="Incident state rule",
+                    min_priority="Low",
+                    cooldown_seconds=1,
+                )
+            )
+        self.assertGreater(generate_alerts(self.engine, self.dataset_id, result["run_id"])["created"], 0)
+        progress = self.client.get(url + "&incident_status=open").json
+        self.assertGreater(progress["incident_count"], 0)
+        self.assertIn("status-open", progress["html"])
+        self.assertEqual(progress["state"]["incident_status"], ["open"])

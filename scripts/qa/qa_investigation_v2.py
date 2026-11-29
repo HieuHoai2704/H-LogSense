@@ -10,6 +10,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import sys
 import threading
 import time
@@ -60,15 +61,31 @@ def main():
                 if count is not None:
                     expect(page.locator("[data-row-id]")).to_have_count(count)
 
+            def lanes():
+                # The detector lanes are a collapsed section below the incident list.
+                if page.locator("#detector-lanes").get_attribute("open") is None:
+                    page.locator("#detector-lanes > summary").click()
+
             def reset():
                 page.goto(base + "/?source=demo", wait_until="networkidle")
                 ready(6)
+                lanes()
 
             def capture(name):
                 page.evaluate("document.activeElement.blur(); window.scrollTo(0,0)")
                 page.screenshot(path=str(output / name), full_page=True)
 
             reset()
+            expect(page.locator(".chart-row [data-cell]")).to_have_count(12)
+            expect(page.locator("[data-incident-toggle]")).to_have_count(6)
+            expect(page.locator(".trend-summary")).to_contain_text("6 incidents in this scope.")
+            toggle = page.locator("[data-incident-toggle]").first
+            toggle.focus()
+            page.keyboard.press("Enter")
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            expect(page.locator(".incident-detail").first).to_be_visible()
+            expect(page.locator(".incident-why").first).to_contain_text("Observed 42 errors / min")
+            passed.append("Incident list: keyboard disclosure, reason and evidence summary")
             expect(page.locator(".overall-row [data-cell]")).to_have_count(12)
             expect(page.locator(".detector-group")).to_have_count(2)
             assert "LogSense" not in page.locator("body").inner_text()
@@ -78,7 +95,7 @@ def main():
 
             before = page.locator("[data-row-id]").evaluate_all("(rows)=>rows.map(r=>r.dataset.rowId)")
             page.get_by_role("button", name="Volume", exact=True).click()
-            expect(page.locator(".timeline-panel")).to_have_class("panel timeline-panel mode-volume")
+            expect(page.locator(".timeline-panel")).to_have_class(re.compile(r"\bmode-volume\b"))
             expect(page.locator("#volume-legend")).to_be_visible()
             assert before == page.locator("[data-row-id]").evaluate_all(
                 "(rows)=>rows.map(r=>r.dataset.rowId)"
@@ -123,14 +140,11 @@ def main():
 
             page.get_by_role("link", name="Clear timeline selection", exact=True).click()
             ready(6)
-            page.locator("#picker-host summary").click()
-            page.locator('[name="host"][value="storage-02"]').check()
-            page.locator('[name="host"][value="gateway-01"]').check()
-            page.locator("#picker-host .apply-picker").click()
+            page.locator('#facet-rail [name="host"][value="storage-02"]').check()
+            ready(2)
+            page.locator('#facet-rail [name="host"][value="gateway-01"]').check()
             ready(4)
-            page.locator("#picker-severity summary").click()
-            page.locator('[name="severity"][value="High"]').check()
-            page.locator("#picker-severity .apply-picker").click()
+            page.locator('#facet-rail [name="severity"][value="High"]').check()
             ready(2)
             assert page.locator(".filter-chip").count() == 3
             assert page.url.count("host=") == 2
@@ -142,7 +156,8 @@ def main():
             ready(6)
 
             # Pointer brush is selection first, not an automatic pixel zoom.
-            boxes = page.locator(".overall-row [data-cell]")
+            boxes = page.locator(".chart-row [data-cell]")  # the anomaly chart is the primary brush
+            boxes.nth(5).scroll_into_view_if_needed()
             a, b = boxes.nth(5).bounding_box(), boxes.nth(8).bounding_box()
             page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
             page.mouse.down()
@@ -151,6 +166,7 @@ def main():
             ready(4)
             assert "selection_detector=" not in page.url
             expect(page.locator(".overall-row .selected-cell")).to_have_count(4)
+            expect(page.locator(".chart-row .selected-cell")).to_have_count(4)
             old_start = page.evaluate("applied.start_time")
             page.get_by_role("button", name="Zoom to selection", exact=True).click()
             ready(4)
@@ -161,6 +177,7 @@ def main():
             expect(page.locator(".overall-row [data-cell]")).to_have_count(12)
             passed.append("Pointer brush, backend zoom recomputation and reset to initial range")
 
+            page.locator(".overall-row [data-cell]").first.scroll_into_view_if_needed()
             page.locator(".overall-row [data-cell]").first.focus()
             for _ in range(6):
                 page.keyboard.press("Shift+ArrowRight")
@@ -180,7 +197,7 @@ def main():
             ready(6)
             assert page.evaluate("applied.range") == "30d"
             assert page.locator(".overall-row [data-cell]").count() <= 120
-            assert "Auto resolution: 1440 min" in page.locator(".timeline-toolbar").inner_text()
+            assert "Auto resolution: 1440 min" in page.locator(".lanes-toolbar").inner_text()
             page.go_back(wait_until="networkidle")
             page.wait_for_function("(expected) => applied.range === expected", arg=previous_range)
             ready(6)
@@ -201,7 +218,8 @@ def main():
                     "partial" if source == "partial" else "no data" if source == "empty" else "unprocessed"
                 )
                 if source != "partial":
-                    expect(page.locator(".empty-state")).to_contain_text(text)
+                    expect(page.locator(".investigation .empty-state")).to_contain_text(text)
+                    expect(page.locator(".incident-list .empty-state")).to_be_visible()
             assert page.locator(".overall-row .coverage-missing").count() == 3
             capture("workspace-partial.png")
             passed.append("Distinct empty, unprocessed and partial/missing coverage fixtures")
@@ -325,15 +343,23 @@ def main():
             passed.append("1920/1440/1366/1024/390 layouts: no document-level horizontal overflow")
             page.set_viewport_size({"width": 1366, "height": 900})
             page.wait_for_timeout(350)
-            page.locator("#picker-detector summary").click()
-            page.get_by_label("Find detector", exact=True).fill("Isolation")
-            assert page.locator("#picker-detector .facet-option:visible").count() == 1
-            page.keyboard.press("Escape")
-            expect(page.locator("#picker-detector summary")).to_be_focused()
+            page.locator('#facet-rail [name="detector"][value="isolation-forest"]').check()
+            ready(2)
+            expect(page.locator("[data-incident-toggle]")).to_have_count(2)
+            page.locator('#facet-rail [name="incident_status"][value="resolved"]').check()
+            ready(2)  # status filters incidents only; the anomaly table keeps its scope
+            expect(page.locator(".incident-list .empty-state")).to_contain_text("No incidents match")
+            page.get_by_role("link", name="Clear filters", exact=True).click()
+            ready(6)
             page.locator(".detector-group summary").first.click()
             assert page.locator(".detector-group").first.get_attribute("open") is None
             page.locator(".detector-group summary").first.click()
-            passed.append("Detector search, group collapse and picker Escape focus")
+            page.set_viewport_size({"width": 800, "height": 900})
+            page.wait_for_timeout(350)
+            expect(page.locator("#facet-rail")).to_be_hidden()
+            page.locator(".facet-rail-toggle").click()
+            expect(page.locator("#facet-rail")).to_be_visible()
+            passed.append("Facet rail filters incidents and results; narrow screens fold it behind a button")
 
             assert not errors, errors
             browser.close()
