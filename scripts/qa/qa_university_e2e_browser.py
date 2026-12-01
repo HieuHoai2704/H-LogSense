@@ -218,7 +218,7 @@ def main():
             page.set_viewport_size({"width": 1440, "height": 1000})
             started = time.perf_counter()
             page.goto(base + f"/?source=db-{dataset}", wait_until="networkidle")
-            expect(page.locator(".demo-notice")).to_contain_text("MYSQL")
+            expect(page.locator(".demo-notice")).to_have_count(0)  # real data carries no demo banner
             expect(page.locator("#range option:checked")).to_have_text("Full imported range")
             expect(page.locator("#workspace-results")).to_have_attribute("aria-busy", "false")
             report["latency"]["investigation_navigation_to_ready_ms"] = (time.perf_counter() - started) * 1000

@@ -21,7 +21,7 @@
     <label>{{ tr("Source") }}<select name="source" id="source" aria-label="{{ tr("Source") }}">{% for key,label in view.sources.items() %}<option value="{{ key }}"{% if key==view.state.source %} selected{% endif %}>{{ tr("Dataset period") if view.is_database and key=="full" else label if view.is_database else tr(label) }}</option>{% endfor %}</select></label>
     <label>{{ tr("Time range") }}<select name="range" id="range" aria-label="{{ tr("Time range") }}">{% for key,label in [('full','Full imported range' if view.is_database else 'Sample period · 60 min'),('early','Earlier segment · 25 min'),('recent','Later segment · 35 min'),('15m','15 minutes'),('1h','1 hour'),('6h','6 hours'),('24h','24 hours'),('7d','7 days'),('30d','30 days'),('custom','Custom UTC range')] %}<option value="{{ key }}"{% if key==view.state.range %} selected{% endif %}>{{ tr(label) }}</option>{% endfor %}</select></label>
     <label>{{ tr("Display timezone") }}<select name="timezone" id="timezone" aria-label="{{ tr("Timezone") }}">{% for key,label in [('local','Asia/Ho_Chi_Minh · UTC+07'),('utc','UTC'),('America/New_York','America/New_York · DST')] %}<option value="{{ key }}"{% if key==view.state.timezone %} selected{% endif %}>{{ tr(label) }}</option>{% endfor %}</select></label>
-    <span class="source-note">{{ tr('Imported observations · UTC interval') if view.is_database else tr('Historical fixture · ranges end at sample time') }}</span>
+    {% if not view.is_database %}<span class="source-note">{{ tr('Historical fixture · ranges end at sample time') }}</span>{% endif %}
   </div>
   <div id="custom-range" class="custom-range"{% if view.state.range!='custom' %} hidden{% endif %}>
     <label>{{ tr("Start (UTC)") }}<input id="custom-start" type="datetime-local" step="1" value="{{ view.state.start_time[:19] }}"></label>
@@ -53,7 +53,7 @@
     <span class="time-caption">{{ view.range_label }}</span>
   </div>
   <div id="range-selection-form" class="custom-range" hidden><label>{{ tr("Selection start (UTC)") }}<input id="selection-input-start" type="datetime-local" step="1" value="{{ view.state.start_time[:19] }}"></label><label>{{ tr("Selection end (UTC)") }}<input id="selection-input-end" type="datetime-local" step="1" value="{{ view.state.end_time[:19] }}"></label><button type="button" id="select-exact-range">{{ tr("Select interval") }}</button></div>
-  <div class="trend-chart{% if view.state.selection_start %} has-selection{% endif %}" style="--bins:{{ view.timeline.bins }}">
+  <div class="trend-chart{% if view.state.selection_start %} has-selection{% endif %}" title="{{ tr("Hover or focus a point for its interval and anomaly count. Drag across the chart to select a range.") }}" style="--bins:{{ view.timeline.bins }}">
     <span class="trend-axis trend-max" aria-hidden="true">{{ view.chart.maximum }}</span><span class="trend-axis trend-zero" aria-hidden="true">0</span>
     <div class="trend-plot">
       {% for band in view.chart.bands %}<span class="incident-band" style="left:{{ band.left }}%;width:{{ band.width }}%" aria-hidden="true"><i>#{{ band.number }}</i></span>{% endfor %}
@@ -65,7 +65,7 @@
     </div>
     <div class="trend-ticks" aria-hidden="true">{% for bin in view.chart.bins %}<span>{{ bin.cell.label if loop.first or loop.index0 % ([1,((view.timeline.bins * 70 / view.state.width)|round(0,'ceil')|int)]|max)==0 else '' }}</span>{% endfor %}</div>
   </div>
-  <div id="bin-inspector" class="bin-inspector" aria-live="polite">{{ tr("Hover or focus a point for its interval and anomaly count. Drag across the chart to select a range.") }}</div>
+  <div id="bin-inspector" class="bin-inspector" aria-live="polite"></div>
   {% if view.state.selection_start %}<div class="selection-banner"><span>{{ tr("Selected:") }} <strong>{{ view.state.selection_start }} – {{ view.state.selection_end }}</strong>{% if view.state.selection_detector %} · {{ view.state.selection_detector }}{% endif %}</span><div><a href="{{ filter_url(selection_start='',selection_end='',selection_detector='') }}" data-workspace-link>{{ tr("Clear timeline selection") }}</a><button type="button" data-nav="selection">{{ tr("Zoom to selection") }}</button></div></div>{% endif %}
 </section>
 
@@ -82,8 +82,7 @@
     {{ facet('service', 'Components') }}
   </aside>
   <section class="panel incident-panel" aria-labelledby="incidents-title">
-    <header class="panel-heading"><div><h2 id="incidents-title" tabindex="-1">{{ tr("Incidents") }} <span>{{ view.incidents.total }}</span></h2>
-      <p>{{ tr("Anomalies in overlapping time windows, or on the same host or component at most 10 minutes apart, form one incident of at most 60 minutes. Order: needs attention, priority, newest.") }}</p></div></header>
+    <header class="panel-heading"><div><h2 id="incidents-title" tabindex="-1" title="{{ tr("Anomalies in overlapping time windows, or on the same host or component at most 10 minutes apart, form one incident of at most 60 minutes. Order: needs attention, priority, newest.") }}">{{ tr("Incidents") }} <span>{{ view.incidents.total }}</span></h2></div></header>
     {% if view.truncated %}<p class="evidence-note">{{ tr("Only the first {0} anomalies of this scope were grouped. Narrow the time range or filters.", 5000) }}</p>{% endif %}
     <ol class="incident-list">
     {% for inc in view.incidents.shown %}
@@ -120,7 +119,7 @@
   <div class="table-scroll" tabindex="0" aria-label="{{ tr("Investigation results") }}"><table><thead><tr><th>{{ tr("Time / event") }}</th><th>{{ tr("Priority") }}</th><th>{{ tr("Signal") }}</th><th>{{ tr("Host / service") }}</th><th class="detector-column">{{ tr("Detector") }}</th><th><span class="sr-only">{{ tr("Inspect") }}</span></th></tr></thead><tbody>
   {% for event in view.events %}<tr data-row-id="{{ event.id }}"><td><time datetime="{{ event.timestamp }}">{{ event.display_time[12:20] }}</time><small>{{ event.id }}</small></td><td><span class="severity severity-{{ event.severity|lower }}">{{ tr(event.severity) }}</span></td><td class="message-cell"><button class="message-button" data-event-id="{{ event.id }}">{{ event.message }}</button></td><td>{{ event.host or tr('Unavailable') }}<small>{{ event.service or tr('Unavailable') }}</small></td><td class="detector-column">{{ event.detector }}</td><td><button data-event-id="{{ event.id }}" class="inspect-button" aria-label="{{ tr('Inspect {0}', event.id) }}">{{ tr("Inspect →") }}</button></td></tr>{% else %}<tr><td colspan="6" class="empty-state"><strong>{{ tr(view.empty_reason) }}</strong><p>{{ tr("Keep the current source and adjust filters or the interval.") }}</p><a data-workspace-link href="{{ filter_url(host=[],service=[],severity=[],detector=[],incident_status=[],q='') }}">{{ tr("Clear filters and timeline selection") }}</a></td></tr>{% endfor %}
   </tbody></table></div>
-  <footer class="table-footer"><span>{{ tr("Page {0} of {1} · {2} displayed / {3} matching", view.state.page, view.page_count, view.events|length, view.result_count) }}</span><div>{% if view.state.page>1 %}<a data-workspace-link href="{{ filter_url(page=view.state.page-1) }}">{{ tr("Previous") }}</a>{% endif %}{% if view.state.page<view.page_count %}<a data-workspace-link href="{{ filter_url(page=view.state.page+1) }}">{{ tr("Next") }}</a>{% endif %}</div><span>{{ tr("Scores rank unusual behavior; they do not establish a root cause.") }}</span></footer>
+  <footer class="table-footer"><span>{{ tr("Page {0} of {1} · {2} displayed / {3} matching", view.state.page, view.page_count, view.events|length, view.result_count) }}</span><div>{% if view.state.page>1 %}<a data-workspace-link href="{{ filter_url(page=view.state.page-1) }}">{{ tr("Previous") }}</a>{% endif %}{% if view.state.page<view.page_count %}<a data-workspace-link href="{{ filter_url(page=view.state.page+1) }}">{{ tr("Next") }}</a>{% endif %}</div></footer>
 </section>
 
 <details class="panel timeline-panel mode-{{ view.state.mode }} collapsible-panel" id="detector-lanes">

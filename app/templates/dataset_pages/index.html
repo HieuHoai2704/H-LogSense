@@ -7,7 +7,6 @@
 <header class="page-head">
   <div class="page-title">
     <h1>{{ tr("Dataset management") }}</h1>
-    <p class="page-context">{{ tr("Rendered at") }} {{ moment(viewed_at).format('LLLL') }} · <time datetime="{{ viewed_at.isoformat() }}">{{ viewed_at.strftime('%Y-%m-%d %H:%M UTC') }}</time></p>
   </div>
   <a class="btn btn-sm" href="{{ url_for('dataset_pages.catalog') }}">{{ tr("Loghub dataset catalog") }}</a>
 </header>

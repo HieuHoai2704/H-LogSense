@@ -113,7 +113,7 @@ def main():
                     "Real alert acknowledgement, redacted note/audit history and linked anomaly evidence"
                 )
             page.goto(base + f"/?source=db-{dataset}", wait_until="networkidle")
-            expect(page.locator(".demo-notice")).to_contain_text("MYSQL")
+            expect(page.locator(".demo-notice")).to_have_count(0)  # real data carries no demo banner
             assert page.locator("[data-row-id]").count() <= 100
             if page.locator("[data-row-id]").count():
                 assert int(page.locator("#events-title span").inner_text()) >= 1  # count is numeric

@@ -10,7 +10,7 @@
 {% set job_kinds = {"queued": "info", "running": "info", "completed": "ok", "failed": "bad"} %}
 {% from "partials/report_ui.html" import page_header, status with context %}
 {% block content %}
-{{ page_header(tr("Pipeline & jobs"), datasets, dataset, tr("Jobs of the selected dataset and the path its logs take from raw files to alerts.")) }}
+{{ page_header(tr("Pipeline & jobs"), datasets, dataset) }}
 
 {% if unavailable %}
 <p class="alert alert-warning" role="status">{{ tr("Pipeline status needs the MySQL database.") }}</p>
@@ -36,7 +36,6 @@
 <section class="report-section" aria-labelledby="pipeline-grid-title">
   <header><h2 id="pipeline-grid-title">{{ tr("Job grid") }}</h2></header>
   <div class="card card-body">
-  <p class="report-note mt-0 mb-2">{{ tr("Each row is a job type and each square one run, oldest on the left; the last 20 runs are shown. Select a square for its details.") }}</p>
   <table class="pipeline-grid">
     <tbody>
     {% for row in report.grid %}

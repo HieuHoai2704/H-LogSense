@@ -74,7 +74,7 @@
 <section class="report-section" aria-labelledby="quality-grid-title">
   <h2 id="quality-grid-title">{{ tr("Hourly coverage · UTC") }}</h2>
   <div class="card card-body">
-  <p class="text-secondary small mb-2">{{ tr("Each cell is one hour: a stronger shade means more events; red marks an hour without events between the first and last event.") }}{% if report.grid.truncated %} {{ tr("Only the last 14 days are shown.") }}{% endif %}</p>
+  {% if report.grid.truncated %}<p class="text-secondary small mb-2">{{ tr("Only the last 14 days are shown.") }}</p>{% endif %}
   <div class="table-responsive">
     <table class="quality-grid">
       <thead><tr><th scope="col"><span class="visually-hidden">{{ tr("Day") }}</span></th>{% for hour in range(24) %}<th scope="col">{{ "%02d"|format(hour) }}</th>{% endfor %}</tr></thead>

@@ -19,8 +19,10 @@
     selected = null,
     rawOffset = 0;
   const panel = document.getElementById("log-detail");
-  function say(message) {
+  // Routine success stays readable for screen readers but off screen; loading and errors show.
+  function say(message, quiet = false) {
     status.textContent = message;
+    status.classList.toggle("sr-only", quiet);
   }
   async function api(path, options = {}) {
     const response = await fetch(path, options);
@@ -169,8 +171,7 @@
         body.append(tr);
       }
       document.getElementById("logs-count").textContent = data.count;
-      document.getElementById("logs-snapshot").textContent =
-        t("Input revision {0} · bounded snapshot · UTC [start,end)", data.input_revision);
+      document.getElementById("logs-snapshot").textContent = "";
       document.getElementById("log-page").textContent =
         t("Page {0} · {1} displayed", index + 1, data.items.length);
       document.getElementById("log-next").disabled = !cursor;
@@ -219,6 +220,7 @@
       }));
       say(
         t("MySQL ready · {0} parsed events · no raw-result download beyond this page", data.count),
+        true,
       );
       const url = new URL(location.href);
       url.search = "workspace=logs&" + query();
