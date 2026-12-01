@@ -1716,5 +1716,11 @@
   "Sign in to {0}": "Đăng nhập vào {0}",
   "or": "hoặc",
   "Sign in as an administrator": "Đăng nhập với tư cách quản trị viên",
-  "Back to staff sign-in": "Quay lại đăng nhập nhân viên"
+  "Back to staff sign-in": "Quay lại đăng nhập nhân viên",
+  "Fewer": "Ít",
+  "More": "Nhiều",
+  "Import logs": "Nhập log",
+  "Register a dataset": "Đăng ký bộ dữ liệu",
+  "Create alert rule": "Tạo luật cảnh báo",
+  "Managers only": "Chỉ người quản lý"
 }

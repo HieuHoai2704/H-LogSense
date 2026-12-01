@@ -1743,5 +1743,11 @@
   "Sign in to {0}": "Se connecter à {0}",
   "or": "ou",
   "Sign in as an administrator": "Se connecter en tant qu’administrateur",
-  "Back to staff sign-in": "Retour à la connexion du personnel"
+  "Back to staff sign-in": "Retour à la connexion du personnel",
+  "Fewer": "Moins",
+  "More": "Plus",
+  "Import logs": "Importer des journaux",
+  "Register a dataset": "Enregistrer un jeu de données",
+  "Create alert rule": "Créer une règle d’alerte",
+  "Managers only": "Responsables uniquement"
 }

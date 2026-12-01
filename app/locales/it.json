@@ -1737,5 +1737,11 @@
   "Sign in to {0}": "Accedi a {0}",
   "or": "oppure",
   "Sign in as an administrator": "Accedi come amministratore",
-  "Back to staff sign-in": "Torna all’accesso del personale"
+  "Back to staff sign-in": "Torna all’accesso del personale",
+  "Fewer": "Meno",
+  "More": "Più",
+  "Import logs": "Importa log",
+  "Register a dataset": "Registra un dataset",
+  "Create alert rule": "Crea regola di avviso",
+  "Managers only": "Solo responsabili"
 }

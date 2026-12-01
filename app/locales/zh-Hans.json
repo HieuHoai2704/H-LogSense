@@ -1692,5 +1692,11 @@
   "Sign in to {0}": "登录 {0}",
   "or": "或",
   "Sign in as an administrator": "以管理员身份登录",
-  "Back to staff sign-in": "返回员工登录"
+  "Back to staff sign-in": "返回员工登录",
+  "Fewer": "少",
+  "More": "多",
+  "Import logs": "导入日志",
+  "Register a dataset": "登记数据集",
+  "Create alert rule": "创建告警规则",
+  "Managers only": "仅限负责人"
 }

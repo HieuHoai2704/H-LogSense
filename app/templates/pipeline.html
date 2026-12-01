@@ -2,7 +2,7 @@
 {% set analysis_section = "pipeline" %}
 {% block title %}{{ tr("Pipeline & jobs") }} · {{ app_name }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pipeline.css') }}">{% endblock %}
-{% macro number(value) %}{{ "{:,}".format(value) }}{% endmacro %}
+{% macro number(value) %}{{ format_number(value) }}{% endmacro %}
 {% set type_labels = {"ingestion": tr("Log import"), "parsing": tr("Parsing"), "rule": tr("Rule detector"), "isolation_forest": tr("Isolation Forest"), "validated": tr("Validated Isolation Forest"), "study": tr("Frozen study")} %}
 {% set job_states = {"queued": tr("Queued"), "running": tr("Running"), "completed": tr("Completed"), "failed": tr("Run failed")} %}
 {% set stage_states = {"ok": tr("Healthy"), "running": tr("Running"), "failed": tr("Run failed"), "warn": tr("Needs attention"), "idle": tr("Not run")} %}

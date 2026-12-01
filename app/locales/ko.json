@@ -1692,5 +1692,11 @@
   "Sign in to {0}": "{0}에 로그인",
   "or": "또는",
   "Sign in as an administrator": "관리자로 로그인",
-  "Back to staff sign-in": "직원 로그인으로 돌아가기"
+  "Back to staff sign-in": "직원 로그인으로 돌아가기",
+  "Fewer": "적음",
+  "More": "많음",
+  "Import logs": "로그 가져오기",
+  "Register a dataset": "데이터 세트 등록",
+  "Create alert rule": "알림 규칙 만들기",
+  "Managers only": "관리자 전용"
 }

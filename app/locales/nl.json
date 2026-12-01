@@ -1743,5 +1743,11 @@
   "Sign in to {0}": "Inloggen bij {0}",
   "or": "of",
   "Sign in as an administrator": "Inloggen als beheerder",
-  "Back to staff sign-in": "Terug naar inloggen voor medewerkers"
+  "Back to staff sign-in": "Terug naar inloggen voor medewerkers",
+  "Fewer": "Minder",
+  "More": "Meer",
+  "Import logs": "Logs importeren",
+  "Register a dataset": "Dataset registreren",
+  "Create alert rule": "Waarschuwingsregel maken",
+  "Managers only": "Alleen beheerders"
 }

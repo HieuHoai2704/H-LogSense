@@ -1740,5 +1740,11 @@
   "Sign in to {0}": "Bei {0} anmelden",
   "or": "oder",
   "Sign in as an administrator": "Als Administrator anmelden",
-  "Back to staff sign-in": "Zurück zur Mitarbeiteranmeldung"
+  "Back to staff sign-in": "Zurück zur Mitarbeiteranmeldung",
+  "Fewer": "Weniger",
+  "More": "Mehr",
+  "Import logs": "Logs importieren",
+  "Register a dataset": "Datensatz registrieren",
+  "Create alert rule": "Alarmregel erstellen",
+  "Managers only": "Nur für Verantwortliche"
 }

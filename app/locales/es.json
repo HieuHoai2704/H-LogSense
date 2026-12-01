@@ -1743,5 +1743,11 @@
   "Sign in to {0}": "Iniciar sesión en {0}",
   "or": "o",
   "Sign in as an administrator": "Iniciar sesión como administrador",
-  "Back to staff sign-in": "Volver al inicio de sesión del personal"
+  "Back to staff sign-in": "Volver al inicio de sesión del personal",
+  "Fewer": "Menos",
+  "More": "Más",
+  "Import logs": "Importar logs",
+  "Register a dataset": "Registrar un conjunto de datos",
+  "Create alert rule": "Crear regla de alerta",
+  "Managers only": "Solo responsables"
 }

@@ -110,6 +110,24 @@ def select_language() -> WerkzeugResponse:
     return response
 
 
+# Thousands separator per interface language: 13.576 in Vietnamese, 13,576 in English.
+DOT_GROUPING = {"de", "es", "id", "it", "nl", "pt", "tr", "vi"}
+SPACE_GROUPING = {"fr", "ru"}
+
+
+def format_number(value: object, language: str | None = None) -> str:
+    """An integer with the interface language's thousands separator; anything else unchanged."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        return str(value)
+    text = f"{value:,}"
+    language = language or current_language()
+    if language in DOT_GROUPING:
+        return text.replace(",", ".")
+    if language in SPACE_GROUPING:
+        return text.replace(",", "\u202f")
+    return text
+
+
 def initialize_i18n(app: Flask) -> None:
     app.register_blueprint(locale_pages)
 
@@ -121,6 +139,7 @@ def initialize_i18n(app: Flask) -> None:
             "interface_language": language,
             "languages": LANGUAGES,
             "interface_catalog": catalog(language),
+            "format_number": lambda value: format_number(value, language),
         }
 
     @app.after_request

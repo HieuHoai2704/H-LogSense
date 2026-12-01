@@ -1692,5 +1692,11 @@
   "Sign in to {0}": "{0} にサインイン",
   "or": "または",
   "Sign in as an administrator": "管理者としてサインイン",
-  "Back to staff sign-in": "スタッフのサインインに戻る"
+  "Back to staff sign-in": "スタッフのサインインに戻る",
+  "Fewer": "少ない",
+  "More": "多い",
+  "Import logs": "ログをインポート",
+  "Register a dataset": "データセットを登録",
+  "Create alert rule": "アラートルールを作成",
+  "Managers only": "管理担当者のみ"
 }

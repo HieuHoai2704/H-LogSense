@@ -1692,5 +1692,11 @@
   "Sign in to {0}": "ลงชื่อเข้าใช้ {0}",
   "or": "หรือ",
   "Sign in as an administrator": "ลงชื่อเข้าใช้ในฐานะผู้ดูแลระบบ",
-  "Back to staff sign-in": "กลับไปที่การลงชื่อเข้าใช้ของพนักงาน"
+  "Back to staff sign-in": "กลับไปที่การลงชื่อเข้าใช้ของพนักงาน",
+  "Fewer": "น้อย",
+  "More": "มาก",
+  "Import logs": "นำเข้าล็อก",
+  "Register a dataset": "ลงทะเบียนชุดข้อมูล",
+  "Create alert rule": "สร้างกฎการแจ้งเตือน",
+  "Managers only": "เฉพาะผู้จัดการ"
 }

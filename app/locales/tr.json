@@ -1692,5 +1692,11 @@
   "Sign in to {0}": "{0} hesabına giriş yap",
   "or": "veya",
   "Sign in as an administrator": "Yönetici olarak giriş yap",
-  "Back to staff sign-in": "Personel girişine dön"
+  "Back to staff sign-in": "Personel girişine dön",
+  "Fewer": "Az",
+  "More": "Çok",
+  "Import logs": "Günlükleri içe aktar",
+  "Register a dataset": "Veri kümesi kaydet",
+  "Create alert rule": "Uyarı kuralı oluştur",
+  "Managers only": "Yalnızca yöneticiler"
 }

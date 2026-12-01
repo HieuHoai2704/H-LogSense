@@ -470,3 +470,29 @@ form.card > .btn, .card > form > .btn, form.card > div > .btn { align-self: flex
 .analysis-shell a.stat-tile { color: var(--text); text-decoration: none; }
 .analysis-shell a.stat-tile:hover { border-color: var(--muted); }
 .analysis-shell a.stat-tile:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Expandable sections (Datasets, Import logs, Alerts): a header row with a chevron, the title and an
+   optional note; the body sits under a divider. Nested sections use the same chevron at text size. */
+.analysis-shell details.panel:not(.collapsible-panel) { padding: 0; overflow: hidden; }
+.analysis-shell details.panel:not(.collapsible-panel) > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px;
+  list-style: none; font-size: var(--fs-lg); font-weight: 600; cursor: pointer; }
+.analysis-shell details:not(.collapsible-panel) > summary::-webkit-details-marker { display: none; }
+.analysis-shell details.panel:not(.collapsible-panel) > summary:hover { background: var(--ui-hover); }
+.analysis-shell details.panel:not(.collapsible-panel)[open] > summary { border-bottom: 1px solid var(--border); }
+.analysis-shell details.panel:not(.collapsible-panel)[open] { padding-bottom: 16px; }
+.analysis-shell details.panel:not(.collapsible-panel) > :not(summary) { margin-inline: 16px; }
+.analysis-shell details.panel:not(.collapsible-panel)[open] > summary + * { margin-top: 16px; }
+.analysis-shell details.panel details:not(#detector-jobs) { margin-top: 12px; }
+.analysis-shell details.panel details > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; font-weight: 600; cursor: pointer; }
+/* The chevron: a small rotated corner, right when closed and down when open. */
+.analysis-shell details.panel:not(.collapsible-panel) > summary::before,
+.analysis-shell details.panel details > summary::before {
+  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 3px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg); }
+.analysis-shell details.panel:not(.collapsible-panel)[open] > summary::before,
+.analysis-shell details.panel details[open] > summary::before { transform: rotate(45deg); }
+.panel-note { margin-inline-start: auto; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+.analysis-shell details.panel details > summary .panel-note { margin-inline-start: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .analysis-shell details.panel summary::before { transition: transform .15s ease; }
+}

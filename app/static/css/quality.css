@@ -28,19 +28,27 @@
 
 .quality-checks th[scope="row"] { font-weight: 600; }
 
-.quality-grid { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
-.quality-grid th { padding: 0 2px; color: var(--muted, #6c757d); font-weight: 600; text-align: center; white-space: nowrap; }
-.quality-grid tbody th { padding-right: 8px; text-align: right; font-variant-numeric: tabular-nums; }
-.quality-grid td, .quality-legend span {
-  width: 22px;
+/* Hourly coverage: an activity calendar. One grey ramp for volume; an hour without events inside the
+   data range is outlined in the warning colour (the same "Note" as the gap check above), not filled red. */
+.quality-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.quality-grid thead th:first-child { width: 52px; }
+.quality-grid th { padding: 0; color: var(--muted, #6c757d); font-weight: 400; text-align: left; white-space: nowrap; }
+.quality-grid thead th { height: 18px; vertical-align: bottom; }
+.quality-grid tbody th { padding-right: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.quality-grid td, .quality-legend i {
   height: 22px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--text, #222) 5%, transparent);
+  padding: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text, #222) 6%, transparent);
 }
-.quality-legend span { display: inline-block; width: 12px; height: 12px; margin-inline: 1px; vertical-align: -2px; border-radius: 3px; }
-.quality-grid .out { background: transparent; outline: 1px dashed color-mix(in srgb, var(--text, #222) 12%, transparent); outline-offset: -1px; }
-:is(.quality-grid td, .quality-legend span).gap { background: color-mix(in srgb, var(--bad) 70%, transparent); }
-:is(.quality-grid td, .quality-legend span).l1 { background: color-mix(in srgb, var(--text, #222) 18%, transparent); }
-:is(.quality-grid td, .quality-legend span).l2 { background: color-mix(in srgb, var(--text, #222) 38%, transparent); }
-:is(.quality-grid td, .quality-legend span).l3 { background: color-mix(in srgb, var(--text, #222) 62%, transparent); }
-:is(.quality-grid td, .quality-legend span).l4 { background: color-mix(in srgb, var(--text, #222) 88%, transparent); }
+.quality-grid .out { background: transparent; }
+:is(.quality-grid td, .quality-legend i).gap { background: transparent; box-shadow: inset 0 0 0 1.5px var(--warn); }
+:is(.quality-grid td, .quality-legend i).l1 { background: color-mix(in srgb, var(--text, #222) 20%, transparent); }
+:is(.quality-grid td, .quality-legend i).l2 { background: color-mix(in srgb, var(--text, #222) 40%, transparent); }
+:is(.quality-grid td, .quality-legend i).l3 { background: color-mix(in srgb, var(--text, #222) 62%, transparent); }
+:is(.quality-grid td, .quality-legend i).l4 { background: color-mix(in srgb, var(--text, #222) 86%, transparent); }
+.quality-grid td:hover { outline: 1px solid var(--text, #222); outline-offset: 1px; }
+.quality-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; color: var(--muted, #6c757d); font-size: 12px; }
+.quality-legend > span:first-child { margin-right: auto; }
+.quality-legend-key { display: inline-flex; align-items: center; gap: 4px; }
+.quality-legend i { display: inline-block; width: 12px; min-width: 12px; height: 12px; border-radius: 2px; }

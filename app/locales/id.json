@@ -1692,5 +1692,11 @@
   "Sign in to {0}": "Masuk ke {0}",
   "or": "atau",
   "Sign in as an administrator": "Masuk sebagai administrator",
-  "Back to staff sign-in": "Kembali ke masuk staf"
+  "Back to staff sign-in": "Kembali ke masuk staf",
+  "Fewer": "Lebih sedikit",
+  "More": "Lebih banyak",
+  "Import logs": "Impor log",
+  "Register a dataset": "Daftarkan set data",
+  "Create alert rule": "Buat aturan peringatan",
+  "Managers only": "Khusus pengelola"
 }

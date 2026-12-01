@@ -1737,5 +1737,11 @@
   "Sign in to {0}": "Вход в {0}",
   "or": "или",
   "Sign in as an administrator": "Войти как администратор",
-  "Back to staff sign-in": "Вернуться ко входу для сотрудников"
+  "Back to staff sign-in": "Вернуться ко входу для сотрудников",
+  "Fewer": "Меньше",
+  "More": "Больше",
+  "Import logs": "Импорт логов",
+  "Register a dataset": "Зарегистрировать набор данных",
+  "Create alert rule": "Создать правило оповещения",
+  "Managers only": "Только для руководителей"
 }
