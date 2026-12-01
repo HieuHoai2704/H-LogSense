@@ -4,6 +4,9 @@ Hướng dẫn từng bước để cài, chạy bản demo trên trình duyệt
 chạy vòng kiểm tra. Các lệnh viết cho macOS và Linux; trên Windows thay `source .venv/bin/activate` bằng
 `.venv\Scripts\activate`.
 
+> Cần giải thích từng trang, ba bộ phát hiện, cách gộp sự cố và phần đánh giá?
+> Xem [hướng dẫn đầy đủ](../HUONG_DAN_SU_DUNG_VI.md).
+
 ## Cần có
 
 | | |

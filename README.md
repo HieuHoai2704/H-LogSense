@@ -7,8 +7,8 @@
 **A web application for log investigation, anomaly detection and data quality, with a local project workbench.**
 
 H-logsen is a Flask application that runs in the browser. It imports large system logs into MySQL, detects
-anomalies with rule-based and Isolation Forest detectors, and lets you follow every finding back to the raw
-log line that caused it. On your own machine it also gives you a project workbench: follow a training run's
+anomalies with a rule, an Isolation Forest and a trained Window LR model, groups them into incidents you
+can assign and resolve, and lets you follow every finding back to the raw log line that caused it. On your own machine it also gives you a project workbench: follow a training run's
 log, read its loss curve, edit code and use a terminal in the same window.
 
 ![Python](https://img.shields.io/badge/Python-3.10%E2%80%933.14-3776AB?logo=python&logoColor=white)
@@ -115,7 +115,8 @@ Around it:
 | --- | --- |
 | **Accounts** | Every page is behind sign-in. Two portals: staff and administrator. Sign-up waits for approval; sign-up, approval, welcome and one-time password-reset e-mails are sent with Flask-Mail |
 | **Ingestion** | Streaming, versioned BGL parser; atomic batches that commit rows, counters and checkpoint together; safe resume after a crash; immutable staging for uploads |
-| **Detection** | Host-window rule and Isolation Forest detectors with chronological train / validation / test splits; frozen, checksum-verified model bundles for inference |
+| **Detection** | Three host-window detectors: a count rule, an Isolation Forest and a Window LR model trained once on BGL and frozen; chronological train / validation / test splits and checksum-verified model bundles. The investigation page scores the grouping against the original labels and shows the content ablation that explains where the accuracy comes from |
+| **Incident triage** | Status, assignee and notes per incident, kept per anomaly so regrouping never loses them |
 | **Project workbench** | File explorer, live log tailing with level timelines, loss-by-epoch charts, run history and comparison, machine load, data-file profiling (CSV, JSONL, Parquet), split code editor with Ruff and Pyright, terminals, SSH, PDF preview |
 | **Interface** | 15 languages, eight colour palettes, keyboard navigation, reduced-motion support, smooth page transitions |
 
@@ -186,7 +187,9 @@ python -m scripts.run.demo
 
 Keep this terminal open while you use the app. The first run takes one to two minutes: it starts MySQL 8.4
 in a container on `127.0.0.1:3308`, creates the tables, creates two accounts, imports the first 60,000 lines
-of BGL, runs the rule and Isolation Forest detectors and opens the app in your browser. Later runs only
+of BGL, runs the rule and Isolation Forest detectors, trains the Window LR model, imports ten days of
+September 2005 that the model never saw and scores both datasets with it, then opens the app in your
+browser (about six minutes in all). Later runs only
 start the container and the app. Every run also starts two workers in the background: the **job worker**
 (detector runs and schedules, log in `.local/demo/worker.log`) and the **ingestion worker** (uploaded files, log
 in `.local/demo/ingestion.log`), so uploads, reruns and schedules complete on their own.
@@ -213,7 +216,9 @@ Press `Ctrl+C` in the terminal that runs the app, then stop MySQL. The data is k
 python -m scripts.run.demo stop
 ```
 
-A step-by-step walkthrough in Vietnamese, including the check loop, is in
+The full guide in Vietnamese, covering every page, the three detectors, incident grouping and triage,
+the label-leakage ablation and the known limits, is in
+[docs/HUONG_DAN_SU_DUNG_VI.md](docs/HUONG_DAN_SU_DUNG_VI.md); a shorter run-through is in
 [docs/development/RUN_DEMO_VI.md](docs/development/RUN_DEMO_VI.md).
 
 ## User guide
@@ -332,8 +337,10 @@ account.
    spans more than 60 minutes. The list shows open incidents first, then priority, then the newest. Open
    one to read **Why** (the detector's stored numbers, for example "R02 logged 41 events in 5 minutes; the
    threshold is 10"), why the anomalies were grouped, sample log lines, and the buttons **View anomalies**,
-   **View logs** (Log Explorer on that host and interval) and **Open evidence**. The status (New, In
-   progress, Resolved) follows the incident's alerts.
+   **View logs** (Log Explorer on that host and interval) and **Open evidence**. On MySQL datasets the
+   same panel carries the triage controls: **Status** (New, In progress, Resolved), **Take it** / **Release**
+   and a note for the team. Triage is stored per anomaly, so it survives a different grouping; without it
+   the status follows the incident's alerts.
 6. **Anomalies** lists the anomalies in scope, newest first. Click a row (or its arrow) to open the
    **evidence drawer**: detection time, host, detector, unit and model run, the detected signal, the raw log
    lines that support it, the detector's features and threshold, and related anomalies by host, time or
@@ -342,8 +349,11 @@ account.
 7. **Detail by detector** (collapsed) is the grid with one row per detector and one cell per time bin
    (L Low, M Medium, H High, C Critical and the count); **Severity** and **Volume** switch what the cells
    show. **Data coverage** tells whether the interval was actually analysed ("unknown" means "not
-   analysed", not "no anomalies"), and **Evaluation** shows precision, recall and F1 of the selected runs on
-   the original test split, when labels exist.
+   analysed", not "no anomalies"). **Evaluation against the original labels** holds three things: how many
+   incidents contain a real alert and how pure they are; precision, recall and F1 of the selected runs; and
+   the Window LR ablation, where the same model is trained once without log content, once with template
+   identity and once with template text. The third column is far ahead of the first two, which is stated in
+   the panel: the accuracy comes from the message text, because BGL alert labels follow message types.
 
 ### 6. Alerts
 
