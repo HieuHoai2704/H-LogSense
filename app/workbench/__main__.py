@@ -24,6 +24,9 @@ from app import create_app
 from app.permissions import write_private
 from app.workbench.api import mount
 
+# The app opens on the Analysis overview; the Project tab reads the launch token from session storage.
+HOME = "/analysis/overview"
+
 
 def running_instance(state_dir):
     """The launch URL of a server already running for this state directory, or None."""
@@ -40,7 +43,7 @@ def running_instance(state_dir):
             return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return f"http://127.0.0.1:{port}/#workbench={token}"
+    return f"http://127.0.0.1:{port}{HOME}#workbench={token}"
 
 
 def main(argv=None):
@@ -71,7 +74,7 @@ def main(argv=None):
     local = mount(app, token, args.state_dir)
     with make_server("127.0.0.1", args.port, app, threaded=True) as server:
         local["port"] = server.server_port
-        launch_url = f"http://127.0.0.1:{server.server_port}/#workbench={token}"
+        launch_url = f"http://127.0.0.1:{server.server_port}{HOME}#workbench={token}"
         state = args.state_dir / "server.json"
         state.parent.mkdir(parents=True, exist_ok=True)
         write_private(state, json.dumps({"pid": os.getpid(), "port": server.server_port, "token": token}))

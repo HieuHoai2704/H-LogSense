@@ -140,11 +140,8 @@ def private(response):
 
 
 def landing(user, portal):
-    if portal == "admin":
-        if user.role == "admin":
-            return url_for("accounts.users")
-        return url_for("dataset_pages.index")
-    return url_for("dashboard")
+    """Every sign-in opens the Analysis overview first; the menu leads on from there."""
+    return url_for("operations.overview")
 
 
 def portal_form(portal):
@@ -172,7 +169,7 @@ def auth_page(mode, login_form=None, status=200, signup_form=None):
 
 def sign_in(portal):
     if identity() is not None and request.method == "GET":
-        return redirect(url_for("dashboard"))
+        return redirect(url_for("operations.overview"))
     form = portal_form(portal)
     if request.method == "POST":
         if not auth_available():  # the page itself explains how to start the database
@@ -239,7 +236,7 @@ def register():
     from app.domain import User
 
     if identity() is not None and request.method == "GET":
-        return redirect(url_for("dashboard"))
+        return redirect(url_for("operations.overview"))
     form = RegisterForm(prefix="signup")
     status = 200
     if request.method == "POST":

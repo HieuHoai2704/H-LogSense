@@ -2,14 +2,14 @@
 {% from "account/_icons.html" import field, icon with context %}
 {% set titles = {"staff": tr("Staff sign-in"), "signup": tr("Sign up"), "admin": tr("Administrator sign-in")} %}
 {% block title %}{{ titles[mode] }} · {{ app_name }}{% endblock %}
-{% macro forgot_link() -%}<a class="auth-aside" href="{{ url_for('accounts.forgot') }}">{{ tr("Forgot password?") }}</a>{%- endmacro %}
 {% macro sign_in_form(form, endpoint) -%}
 <form method="post" action="{{ url_for(endpoint) }}" novalidate>
   {{ form.hidden_tag() }}
   {% for error in (form.csrf_token.errors if form.csrf_token is defined else []) %}<p class="auth-error">{{ tr("The form expired. Try again.") }}</p>{% endfor %}
   {{ field(form.username, "username") }}
-  {{ field(form.password, "current-password", forgot_link()) }}
+  {{ field(form.password, "current-password") }}
   <button class="auth-button">{{ tr("Sign in") }}</button>
+  <p class="auth-forgot"><a href="{{ url_for('accounts.forgot') }}">{{ tr("Forgot password?") }}</a></p>
   {{ caller() }}
 </form>
 {%- endmacro %}

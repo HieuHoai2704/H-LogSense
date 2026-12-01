@@ -1,5 +1,18 @@
 "use strict";
 
+// The launcher opens the overview with its workbench token in the URL fragment: keep it for the Project
+// tab (as the sign-in page does) and take it out of the address bar.
+(() => {
+  const supplied = new URLSearchParams(location.hash.slice(1)).get("workbench");
+  if (!supplied) return;
+  try {
+    sessionStorage.setItem("h-logsen-workbench", supplied);
+  } catch {
+    // Without storage the Project tab asks to be reopened from the launcher.
+  }
+  history.replaceState(history.state, "", location.pathname + location.search);
+})();
+
 // Analysis menu: keep dataset links on the dataset in view, and open the Alerts section on #incident-workspace.
 (() => {
   const menu = document.getElementById("analysis-menu");

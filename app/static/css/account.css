@@ -82,6 +82,8 @@ a:hover { text-decoration-color: currentColor; }
 }
 .auth-input input:focus { outline: none; border-color: #8f8f8f; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.08); }
 .auth-input:has(.auth-reveal) input { padding-right: 44px; }
+/* Edge draws its own reveal eye inside password fields; the page already has one. */
+.auth-input input::-ms-reveal, .auth-input input::-ms-clear { display: none; }
 .auth-field.has-error input { border-color: var(--danger); }
 .auth-error { display: block; margin-top: 6px; color: var(--danger); font-size: 13px; }
 p.auth-error { margin: 0 0 12px; }
@@ -136,6 +138,8 @@ p.auth-error { margin: 0 0 12px; }
 .auth-secondary:hover { border-color: #6a6a6a; }
 .auth-secondary .auth-icon { width: 16px; height: 16px; color: var(--muted); }
 .auth-switch { margin: 24px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+.auth-forgot { margin: 14px 0 0; font-size: 13px; text-align: center; }
+.auth-forgot a { color: var(--muted); }
 
 /* ---- notices ---- */
 .auth-flash { margin: 0 0 20px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13px; }

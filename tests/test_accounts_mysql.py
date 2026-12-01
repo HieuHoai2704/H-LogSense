@@ -161,9 +161,11 @@ class AccountMySQLTests(unittest.TestCase):
         self.assertEqual(self.sign_in(admin, "staff").status_code, 403)
         self.assertEqual(self.sign_in(admin, "admin", password="wrong-password").status_code, 401)
         signed = self.sign_in(admin, "admin")
-        self.assertEqual((signed.status_code, signed.headers["Location"]), (303, "/account/admin/users"))
+        self.assertEqual((signed.status_code, signed.headers["Location"]), (303, "/analysis/overview"))
         member = self.app.test_client()
-        self.assertEqual(self.sign_in(staff, "staff", client=member).headers["Location"], "/")
+        self.assertEqual(
+            self.sign_in(staff, "staff", client=member).headers["Location"], "/analysis/overview"
+        )
         # Staff reach every workspace and the dataset pages.
         for path in ("/", "/?view=editor", "/?workspace=logs", "/manage/datasets"):
             self.assertEqual(member.get(path).status_code, 200, path)
@@ -183,7 +185,9 @@ class AccountMySQLTests(unittest.TestCase):
             self.assertEqual(self.client.get(path).status_code, 302, path)
         self.assertEqual(self.client.get("/api/v1/auth/me").status_code, 401)
         # An external next is ignored.
-        self.assertEqual(self.sign_in(viewer, next_path="//example.org/").headers["Location"], "/")
+        self.assertEqual(
+            self.sign_in(viewer, next_path="//example.org/").headers["Location"], "/analysis/overview"
+        )
 
     def test_05_sign_in_is_rate_limited(self):
         from app.security import attempts
