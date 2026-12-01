@@ -1,5 +1,5 @@
 /* Pipeline & jobs page (templates/pipeline.html). Colours follow the workspace palette. */
-.pipeline-dataset label { color: var(--muted, #6c757d); font-size: 13px; white-space: nowrap; }
+.pipeline-dataset label { color: var(--muted, #6c757d); font-size: 14px; white-space: nowrap; }
 .pipeline-dataset select { min-width: 220px; }
 
 /* Data flow: five stages joined by arrows; each shows its state as a status dot. */
@@ -24,7 +24,7 @@
   color: var(--muted, #6c757d);
   font-size: 14px;
 }
-.pipeline-stage-name { color: var(--muted, #6c757d); font-size: 12px; font-weight: 500; }
+.pipeline-stage-name { color: var(--muted, #6c757d); font-size: 12px; font-weight: 600; }
 .pipeline-stage strong { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pipeline-stage:has(.stretched-link):hover { background: color-mix(in srgb, var(--text, #222) 5%, var(--panel)); }
 
@@ -49,7 +49,7 @@
 a.pipeline-run:hover, a.pipeline-run:focus-visible { outline: 2px solid var(--text, #222); outline-offset: 1px; }
 .pipeline-run.selected { outline: 2px solid var(--text, #222); outline-offset: 2px; }
 
-.pipeline-badge { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pipeline-badge { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: var(--radius, 4px); font-size: 12px; font-weight: 600; }
 .pipeline-badge.completed { color: var(--ok); }
 .pipeline-badge.running, .pipeline-badge.queued { color: var(--info); }
 .pipeline-badge.failed { color: var(--bad); }

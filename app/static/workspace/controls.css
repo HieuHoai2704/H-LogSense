@@ -39,7 +39,7 @@
 /* ---------------------------------------------------------------- Project workspace toolbar */
 .project-shell .monitor-bar { min-height: 40px; padding: 6px 14px; }
 .project-shell .monitor-context { gap: 4px 10px; }
-.project-shell .monitor-context h1 { font-size: 13px; font-weight: 650; }
+.project-shell .monitor-context h1 { font-size: 14px; font-weight: 600; }
 .project-shell .monitor-context .breadcrumb strong { padding: 1px 7px; border-radius: 4px;
   background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 12px; }
 .project-shell .monitor-actions .source-state { font-size: 12px; }
@@ -68,7 +68,7 @@
 
 /* ---------------------------------------------------------------- Analysis: heading, notices */
 .analysis-shell .workspace-heading { align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 10px; }
-.analysis-shell .workspace-heading h1 { font-size: 19px; line-height: 26px; font-weight: 650; letter-spacing: -.2px; }
+.analysis-shell .workspace-heading h1 { font-size: 19px; line-height: 26px; font-weight: 600; letter-spacing: -.2px; }
 .analysis-shell .workspace-heading > span { font-size: 12px; }
 /* The data-source note is one quiet line; its full text is the tooltip. */
 .analysis-shell .demo-notice { align-items: center; gap: 8px; min-width: 0; margin: 0 0 6px; padding: 0; border: 0;
@@ -82,8 +82,8 @@
 :is(.analysis-shell, .project-shell) :is(#external-preview, .coverage-status) { border: 1px solid var(--border); border-radius: 8px;
   background: transparent; margin: 0 0 10px; }
 :is(.analysis-shell, .project-shell) :is(#external-preview, .coverage-status) > summary {
-  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px;
-  list-style: none; cursor: pointer; color: var(--text); font-size: 13px; font-weight: 600; border-radius: 8px;
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px;
+  list-style: none; cursor: pointer; color: var(--text); font-size: 14px; font-weight: 600; border-radius: 8px;
 }
 :is(.analysis-shell, .project-shell) :is(#external-preview, .coverage-status) > summary::-webkit-details-marker { display: none; }
 :is(.analysis-shell, .project-shell) :is(#external-preview, .coverage-status) > summary::before {
@@ -93,7 +93,7 @@
 }
 :is(.analysis-shell, .project-shell) :is(#external-preview, .coverage-status)[open] > summary::before { transform: rotate(90deg); }
 :is(.analysis-shell, .project-shell) :is(#external-preview, .coverage-status) > summary:hover { background: var(--control-bg); }
-.analysis-shell .coverage-status > summary { font-weight: 500; color: var(--muted); }
+.analysis-shell .coverage-status > summary { font-weight: 600; color: var(--muted); }
 .analysis-shell .coverage-status > summary strong { color: var(--text); font-weight: 600; }
 .analysis-shell .coverage-status > summary > span { margin-left: auto; font-size: 12px; }
 :is(.analysis-shell, .project-shell) #external-preview > :not(summary) { margin-inline: 12px; }
@@ -105,7 +105,7 @@
 .analysis-shell #filters .source-controls {
   display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)) minmax(0, 1.2fr); gap: 10px; align-items: end;
 }
-:is(.analysis-shell, .project-shell) :is(#filters .source-controls, #external-preview .source-controls) label { gap: 5px; color: var(--muted); font-size: 12px; font-weight: 500; }
+:is(.analysis-shell, .project-shell) :is(#filters .source-controls, #external-preview .source-controls) label { gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .analysis-shell #filters .source-note { align-self: center; justify-self: end; max-width: 100%; text-align: right;
   font-size: 12px; line-height: 1.4; color: var(--muted); }
 .analysis-shell #filters .filter-controls { gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -138,12 +138,12 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .analysis-shell #filters .filter-picker > summary span { margin-left: 2px; padding: 1px 6px; border-radius: 4px;
-  background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); font-size: 11px; line-height: 16px; }
+  background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); font-size: 12px; line-height: 16px; }
 .analysis-shell #filters .filter-popover { top: calc(var(--control-h) + 6px); border-radius: 8px; }
 .analysis-shell #filters .filter-controls button.primary:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--accent-on); font-weight: 600; }
 .analysis-shell #filters .filter-controls button.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 86%, var(--panel)); }
 .analysis-shell #filters .text-action { display: inline-flex; align-items: center; height: var(--control-h); padding: 0 6px;
-  color: var(--muted); font-size: 12.5px; text-decoration: none; }
+  color: var(--muted); font-size: 13px; text-decoration: none; }
 .analysis-shell #filters .text-action:hover { color: var(--text); text-decoration: underline; }
 .analysis-shell #filters .custom-range { margin-top: 10px; }
 

@@ -175,7 +175,7 @@
   padding: 14px 8px 18px;
   background: var(--panel);
   border-inline-end: 1px solid var(--border);
-  font-size: 13px;
+  font-size: 14px;
 }
 .analysis-menu-group + .analysis-menu-group { margin-top: 14px; }
 .analysis-menu h2 {
@@ -183,7 +183,7 @@
   padding: 0 8px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .analysis-menu ul { margin: 0; padding: 0; list-style: none; }
 .analysis-menu :is(a, .analysis-menu-planned) {
@@ -192,7 +192,7 @@
   gap: 9px;
   min-height: 32px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--text);
   text-decoration: none;
   line-height: 1.25;

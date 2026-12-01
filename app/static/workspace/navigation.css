@@ -53,7 +53,7 @@
   z-index: 50;
   padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--text);
   background: var(--panel);
   box-shadow: 0 4px 14px rgb(0 0 0 / .28);
@@ -89,8 +89,8 @@
 
 /* Signed-in account and sign-out, at the right end of the header on every page. */
 .workspace-account { display: flex; align-items: center; gap: 10px; margin: 0 0 0 auto; }
-.workspace-account-name { display: grid; line-height: 1.15; text-align: right; font-size: 13px; font-weight: 600; color: var(--text); }
-.workspace-account-name small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.workspace-account-name { display: grid; line-height: 1.15; text-align: right; font-size: 14px; font-weight: 600; color: var(--text); }
+.workspace-account-name small { font-size: 12px; font-weight: 600; color: var(--muted); }
 .workspace-account button {
   display: inline-flex;
   align-items: center;
@@ -102,7 +102,7 @@
   color: var(--text);
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .workspace-account button:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }

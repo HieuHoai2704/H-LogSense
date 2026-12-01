@@ -4,9 +4,9 @@
 
 :root[data-workspace-theme] {
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --fs-xs: 11px;
+  --fs-xs: 12px;
   --fs-sm: 12px;
-  --fs: 13px;
+  --fs: 14px;
   --fs-md: 14px;
   --fs-lg: 16px;
   --fs-xl: 20px;
@@ -16,7 +16,7 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
-  --radius: 6px;
+  --radius: 4px;
   --radius-lg: 8px;
   --ui-control-h: 32px;
   --ui-control-bg: color-mix(in srgb, var(--text) 4%, var(--panel));
@@ -51,8 +51,8 @@
 
 /* ---------------------------------------------------------------- text */
 :root[data-workspace-theme] body { font-family: var(--font); }
-:root[data-workspace-theme] main.container :is(h1, .h1) { margin-bottom: var(--space-1); font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
-:root[data-workspace-theme] main.container :is(h2, .h2, .h4, .h5) { font-size: 15px; font-weight: 600; }
+:root[data-workspace-theme] main.container :is(h1, .h1) { margin-bottom: var(--space-1); font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+:root[data-workspace-theme] main.container :is(h2, .h2, .h4, .h5) { font-size: 16px; font-weight: 600; }
 :root[data-workspace-theme] main.container :is(h3, .h3, .h6) { font-size: var(--fs-md); font-weight: 600; }
 :root[data-workspace-theme] main.container { font-size: var(--fs-md); }
 :root[data-workspace-theme] main.container p { line-height: 1.5; }
@@ -69,7 +69,7 @@
 .ui-label {
   color: var(--muted);
   font-size: var(--fs-sm);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -77,7 +77,7 @@
 /* ---------------------------------------------------------------- buttons */
 :root[data-workspace-theme] .btn {
   --bs-btn-font-size: var(--fs);
-  --bs-btn-font-weight: 500;
+  --bs-btn-font-weight: 600;
   --bs-btn-padding-x: 12px;
   --bs-btn-padding-y: 0;
   --bs-btn-border-radius: var(--radius);
@@ -145,7 +145,7 @@
   border-color: var(--muted);
   box-shadow: 0 0 0 2px var(--bs-focus-ring-color);
 }
-:root[data-workspace-theme] :is(.form-label, .col-form-label) { margin-bottom: var(--space-1); color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
+:root[data-workspace-theme] :is(.form-label, .col-form-label) { margin-bottom: var(--space-1); color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
 /* Native check boxes: the browser picks a check mark that contrasts with the accent. */
 :root[data-workspace-theme] .form-check-input[type="checkbox"] {
   -webkit-appearance: checkbox;
@@ -164,9 +164,9 @@
 :root[data-workspace-theme] .table { --bs-table-hover-bg: var(--ui-hover); font-size: var(--fs); }
 :root[data-workspace-theme] .table > :not(caption) > * > * { padding: 9px 10px; border-bottom-color: var(--ui-line); }
 :root[data-workspace-theme] .table > thead th {
-  color: var(--muted);
+  color: var(--text);
   font-size: var(--fs-sm);
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   border-bottom-color: var(--border);
 }
@@ -199,13 +199,13 @@
 /* ---------------------------------------------------------------- badges and status */
 :root[data-workspace-theme] .badge {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius, 4px);
   background-color: color-mix(in srgb, var(--text) 10%, transparent) !important;
   color: var(--text) !important;
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: 600;
 }
-.ui-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 500; }
+.ui-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
 .ui-status::before { content: ""; flex: 0 0 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .ui-status.ok { color: var(--ok); }
 .ui-status.warn { color: var(--warn); }
@@ -258,7 +258,7 @@
   gap: 8px;
   align-items: end;
 }
-.log-search label { display: grid; gap: 4px; min-width: 0; margin: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
+.log-search label { display: grid; gap: 4px; min-width: 0; margin: 0; color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
 .log-search label :is(input, select) { width: 100%; }
 .log-search .query-field input { font-family: var(--mono); font-size: var(--fs); }
 .log-search-more { margin-top: 6px; }
@@ -304,8 +304,8 @@
 .analysis-shell #log-rows td { padding: 5px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: middle; }
 .analysis-shell #log-rows .log-row { cursor: pointer; }
 .analysis-shell #log-rows .log-row:hover { background: var(--ui-hover); }
-.analysis-shell #log-rows :is(.log-time, .log-source) { color: var(--muted); font: var(--fs-sm) var(--mono); }
-.analysis-shell #log-rows .log-message { font: 12.5px/1.5 var(--mono); }
+.analysis-shell #log-rows :is(.log-time, .log-source) { color: var(--text); font: 13px var(--mono); }
+.analysis-shell #log-rows .log-message { font: 13px/1.5 var(--mono); }
 .analysis-shell .log-level { font-size: var(--fs-sm); font-weight: 600; }
 .analysis-shell .log-level::before,
 .analysis-shell .severity::before {
@@ -338,7 +338,7 @@
 .analysis-shell [data-row-id] > td { padding-block: 7px; vertical-align: middle; }
 .analysis-shell [data-row-id]:hover > td { background: var(--ui-hover); }
 .analysis-shell [data-row-id] td small { display: inline; margin-inline-start: 6px; color: var(--muted); }
-.analysis-shell .message-button { font-family: var(--mono); font-size: 12.5px; text-align: left; }
+.analysis-shell .message-button { font-family: var(--mono); font-size: 13px; text-align: left; }
 
 @media (max-width: 1100px) {
   .log-search-main { grid-template-columns: 1fr 1fr; }
@@ -348,15 +348,15 @@
 
 /* Console panels: smaller headings, quiet notes. */
 .analysis-shell .panel { border-color: var(--border); border-radius: var(--radius-lg); }
-.analysis-shell .panel-heading h2 { font-size: 15px; font-weight: 600; }
-.analysis-shell .panel-heading h2 > span { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
+.analysis-shell .panel-heading h2 { font-size: 16px; font-weight: 600; }
+.analysis-shell .panel-heading h2 > span { color: var(--muted); font-size: inherit; font-weight: 400; }
 .analysis-shell .panel-heading p { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
 .analysis-shell .timeline-panel { padding: 12px 14px 8px; }
 .analysis-shell .timeline-panel .evidence-note,
 .analysis-shell .facets-panel .evidence-note { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-sm); }
-.analysis-shell .lane-name { font-size: var(--fs-sm); font-weight: 500; }
+.analysis-shell .lane-name { font-size: var(--fs-sm); font-weight: 600; }
 .analysis-shell .facets-panel { padding: 12px; }
-.analysis-shell .facets-panel h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.analysis-shell .facets-panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .analysis-shell .facet-value { padding: 3px 8px; font-size: var(--fs); }
 .analysis-shell .facet-bar { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .analysis-shell .view-tabs { border-color: var(--border); }
@@ -384,7 +384,7 @@
 .dataset-picker { display: flex; align-items: center; gap: 6px; }
 .dataset-picker select { min-width: 220px; }
 .report-section { margin-bottom: 28px; }
-.report-section > h2, .report-section > header h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.report-section > h2, .report-section > header h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
 .report-section > header { display: flex; align-items: baseline; gap: 12px; }
 .report-section > header p { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .report-note { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-sm); }
@@ -445,3 +445,9 @@ form.card > .btn, .card > form > .btn, form.card > div > .btn { align-self: flex
 .folder-steps li { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr; gap: var(--space-3, .75rem); padding: .55rem 0; border-bottom: 1px solid var(--border); align-items: baseline; }
 .folder-step-title { font-weight: 600; }
 .folder-done { margin: var(--space-3, .75rem) 0 0; display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* Two weights only: regular for reading, semibold for labels, headings and emphasis.
+   Element-level specificity: beats browser and Bootstrap defaults, loses to any component rule. */
+:where(:root[data-workspace-theme]) :is(b, strong, h1, h2, h3, h4, h5, h6, th) { font-weight: 600; }
+/* Field values are content, not labels: they never inherit a label's semibold. */
+:root[data-workspace-theme] :is(input, select, textarea) { font-weight: 400; }

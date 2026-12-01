@@ -12,7 +12,7 @@
   --error: #f5989e;
   --terminal-bg: #111;
   --terminal-text: #e2e2df;
-  --mono: ui-monospace, Consolas, "SFMono-Regular", monospace;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 :root[data-theme="paper"][data-workspace-theme],
