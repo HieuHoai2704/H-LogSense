@@ -106,7 +106,7 @@
       // The whole row is the action, so a list of spikes has no column of identical buttons.
       const button = element("button", null, "insight insight-" + kind + " insight-link");
       button.type = "button";
-      button.title = t("Zoom in") + " · " + body;
+      button.title = t("Zoom in");
       button.append(element("strong", title), element("span", body, "insight-text"));
       button.addEventListener("click", actions);
       return button;

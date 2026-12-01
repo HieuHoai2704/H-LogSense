@@ -1686,5 +1686,7 @@
   "{0} incidents": "インシデント {0} 件",
   "Run detectors": "検出器を実行",
   "Breadcrumb": "パンくずリスト",
-  "Explain": "説明"
+  "Explain": "説明",
+  "Collapse menu": "メニューを折りたたむ",
+  "Expand menu": "メニューを展開"
 }

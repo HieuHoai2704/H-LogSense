@@ -1686,5 +1686,7 @@
   "{0} incidents": "인시던트 {0}개",
   "Run detectors": "탐지기 실행",
   "Breadcrumb": "이동 경로",
-  "Explain": "설명"
+  "Explain": "설명",
+  "Collapse menu": "메뉴 접기",
+  "Expand menu": "메뉴 펼치기"
 }

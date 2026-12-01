@@ -1710,5 +1710,7 @@
   "{0} incidents": "{0} sự cố",
   "Run detectors": "Chạy detector",
   "Breadcrumb": "Đường dẫn",
-  "Explain": "Giải thích"
+  "Explain": "Giải thích",
+  "Collapse menu": "Thu gọn menu",
+  "Expand menu": "Mở rộng menu"
 }

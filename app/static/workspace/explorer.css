@@ -229,3 +229,20 @@
 /* Project tab file actions: one compact row under the open-folder control. */
 .project-tree #local-controls { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 8px; }
 .project-tree #local-controls button { width: auto; min-height: 26px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; }
+
+/* Collapse button at the top of the Analysis menu, and the collapsed icon rail (wide screens only). */
+.analysis-menu-toggle { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 0;
+  margin: 0 0 8px auto; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+.analysis-menu-toggle:hover { border-color: var(--border); color: var(--text); }
+.analysis-menu-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (min-width: 701px) {
+  .analysis-shell:has(> .analysis-menu.collapsed) { grid-template-columns: 52px minmax(0, 1fr); }
+  .analysis-menu.collapsed { padding-inline: 6px; }
+  .analysis-menu.collapsed .analysis-menu-toggle { margin-inline: auto; }
+  .analysis-menu.collapsed .analysis-menu-toggle svg { transform: scaleX(-1); }
+  .analysis-menu.collapsed :is(h2, small), .analysis-menu.collapsed :is(a, .analysis-menu-planned) > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .analysis-menu.collapsed :is(a, .analysis-menu-planned) { justify-content: center; padding: 4px 0; }
+  .analysis-menu.collapsed .analysis-menu-group + .analysis-menu-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+}
+@media (max-width: 700px) { .analysis-menu-toggle { display: none; } }

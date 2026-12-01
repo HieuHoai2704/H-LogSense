@@ -26,7 +26,13 @@
 {%- endif %}
 </svg>
 {%- endmacro %}
-<aside class="analysis-menu" id="analysis-menu">
+{# Collapsed to an icon rail when the analysis_menu cookie says so; the server reads it so the page never jumps. #}
+{% set collapsed = request.cookies.get("analysis_menu") == "collapsed" %}
+{% set toggle_label = tr("Expand menu") if collapsed else tr("Collapse menu") %}
+<aside class="analysis-menu{% if collapsed %} collapsed{% endif %}" id="analysis-menu">
+  <button type="button" class="analysis-menu-toggle" aria-expanded="{{ 'false' if collapsed else 'true' }}" aria-label="{{ toggle_label }}" title="{{ toggle_label }}" data-collapse="{{ tr('Collapse menu') }}" data-expand="{{ tr('Expand menu') }}">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+  </button>
   <nav aria-label="{{ tr('Analysis functions') }}">
     {% for group in analysis_menu() %}
     <section class="analysis-menu-group" aria-labelledby="analysis-menu-{{ loop.index }}">
@@ -35,7 +41,7 @@
         {% for item in group.items %}
         <li>
           {% if item.available %}
-          <a href="{{ item.href }}" data-menu-item="{{ item.key }}"{% if item.key == current %} aria-current="page"{% endif %}>{{ menu_icon(item.icon) }}<span>{{ tr(item.label) }}</span></a>
+          <a href="{{ item.href }}" data-menu-item="{{ item.key }}"{% if item.key == current %} aria-current="page"{% endif %}{% if collapsed %} title="{{ tr(item.label) }}"{% endif %}>{{ menu_icon(item.icon) }}<span>{{ tr(item.label) }}</span></a>
           {% else %}
           <span class="analysis-menu-planned" data-menu-item="{{ item.key }}" aria-disabled="true">{{ menu_icon(item.icon) }}<span>{{ tr(item.label) }}</span><small>{{ tr("Coming soon") }}</small></span>
           {% endif %}

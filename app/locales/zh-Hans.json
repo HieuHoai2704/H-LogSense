@@ -1686,5 +1686,7 @@
   "{0} incidents": "{0} 个事件",
   "Run detectors": "运行检测器",
   "Breadcrumb": "面包屑导航",
-  "Explain": "说明"
+  "Explain": "说明",
+  "Collapse menu": "收起菜单",
+  "Expand menu": "展开菜单"
 }

@@ -1686,5 +1686,7 @@
   "{0} incidents": "{0} olay",
   "Run detectors": "Dedektörleri çalıştır",
   "Breadcrumb": "İçerik haritası",
-  "Explain": "Açıklama"
+  "Explain": "Açıklama",
+  "Collapse menu": "Menüyü daralt",
+  "Expand menu": "Menüyü genişlet"
 }

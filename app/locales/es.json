@@ -1737,5 +1737,7 @@
   },
   "Run detectors": "Ejecutar detectores",
   "Breadcrumb": "Ruta de navegación",
-  "Explain": "Explicación"
+  "Explain": "Explicación",
+  "Collapse menu": "Contraer menú",
+  "Expand menu": "Expandir menú"
 }

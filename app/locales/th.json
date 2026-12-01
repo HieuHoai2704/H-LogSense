@@ -1686,5 +1686,7 @@
   "{0} incidents": "{0} เหตุการณ์",
   "Run detectors": "เรียกใช้ตัวตรวจจับ",
   "Breadcrumb": "เส้นทางนำทาง",
-  "Explain": "คำอธิบาย"
+  "Explain": "คำอธิบาย",
+  "Collapse menu": "ย่อเมนู",
+  "Expand menu": "ขยายเมนู"
 }

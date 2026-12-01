@@ -20,6 +20,22 @@
   }
   window.analysisMenu = { setDataset };
 
+  // Collapse the menu to an icon rail and back; a cookie lets the server draw the same state on the next page.
+  const toggle = menu.querySelector(".analysis-menu-toggle");
+  toggle?.addEventListener("click", () => {
+    const collapsed = !menu.classList.contains("collapsed");
+    menu.classList.toggle("collapsed", collapsed);
+    const label = collapsed ? toggle.dataset.expand : toggle.dataset.collapse;
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+    for (const item of menu.querySelectorAll("a[data-menu-item]")) {
+      if (collapsed) item.title = item.textContent.trim();
+      else item.removeAttribute("title");
+    }
+    document.cookie = "analysis_menu=" + (collapsed ? "collapsed" : "open") + "; path=/; max-age=31536000; SameSite=Lax";
+  });
+
   // "Explain" links show a short explanation under their heading. Delegated, so a fragment reload keeps working.
   document.addEventListener("click", (event) => {
     const toggle = event.target.closest(".explain-toggle");
