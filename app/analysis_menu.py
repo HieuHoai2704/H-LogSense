@@ -114,6 +114,26 @@ def admin_group() -> tuple[MenuGroup, ...]:
     )
 
 
+def menu_trail(key: str, extra: str | None = None) -> list[dict[str, str | bool | None]]:
+    """Breadcrumb for an Analysis page: Analysis, its menu group, the page, then an optional record name.
+
+    Labels are translation keys except the record name, which is shown as stored."""
+    groups = analysis_menu()
+    for group in groups:
+        for item in group.items:
+            if item.key == key:
+                trail: list[dict[str, str | bool | None]] = [
+                    dict(label="Analysis", href=groups[0].items[0].href, raw=False),
+                    dict(label=group.label, href=None, raw=False),
+                    dict(label=item.label, href=item.href, raw=False),
+                ]
+                if extra:
+                    trail.append(dict(label=extra, href=None, raw=True))
+                return trail
+    return []
+
+
 def init_analysis_menu(app: Flask) -> None:
     # A global, not a context processor: emails render templates outside a request.
     app.jinja_env.globals["analysis_menu"] = analysis_menu
+    app.jinja_env.globals["menu_trail"] = menu_trail

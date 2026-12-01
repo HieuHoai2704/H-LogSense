@@ -451,3 +451,22 @@ form.card > .btn, .card > form > .btn, form.card > div > .btn { align-self: flex
 :where(:root[data-workspace-theme]) :is(b, strong, h1, h2, h3, h4, h5, h6, th) { font-weight: 600; }
 /* Field values are content, not labels: they never inherit a label's semibold. */
 :root[data-workspace-theme] :is(input, select, textarea) { font-weight: 400; }
+
+/* ---------------------------------------------------------------- page furniture shared by every Analysis page */
+/* Breadcrumb: Analysis › group › page (› record). */
+.breadcrumbs ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--muted); }
+.breadcrumbs li + li::before { content: "›"; margin-inline-end: 4px; color: var(--muted); }
+.breadcrumbs a { color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); text-underline-offset: 3px; }
+.breadcrumbs [aria-current] { color: var(--text); }
+/* Counts next to a heading read as "Incidents (10)". */
+.analysis-shell .panel-heading h2 > span:not(:empty)::before { content: "("; }
+.analysis-shell .panel-heading h2 > span:not(:empty)::after { content: ")"; }
+/* Explain: a quiet link beside a heading; its text opens under the heading. */
+.explain-toggle { min-height: 0; height: auto; margin-inline-start: 6px; padding: 0; border: 0; background: none; color: var(--muted);
+  font: 400 var(--fs-sm) var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; vertical-align: middle; }
+.explain-toggle:hover, .explain-toggle[aria-expanded="true"] { color: var(--text); }
+.explain-text { max-width: 72ch; margin: 4px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+/* Summary numbers are links into the list they count. */
+.analysis-shell a.stat-tile { color: var(--text); text-decoration: none; }
+.analysis-shell a.stat-tile:hover { border-color: var(--muted); }
+.analysis-shell a.stat-tile:hover strong { text-decoration: underline; text-underline-offset: 4px; }

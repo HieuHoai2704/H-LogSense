@@ -1,0 +1,5 @@
+{# Where this page sits: Analysis › menu group › page (› record). Set section; optionally crumb_extra. #}
+{% set trail = menu_trail(section, crumb_extra|default(none)) %}
+{% if trail %}<nav class="breadcrumbs" aria-label="{{ tr('Breadcrumb') }}"><ol>
+{% for step in trail %}<li>{% if loop.last %}<span aria-current="page">{{ step.label if step.raw else tr(step.label) }}</span>{% elif step.href %}<a href="{{ step.href }}">{{ tr(step.label) }}</a>{% else %}<span>{{ tr(step.label) }}</span>{% endif %}</li>{% endfor %}
+</ol></nav>{% endif %}

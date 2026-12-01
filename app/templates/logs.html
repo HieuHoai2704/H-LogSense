@@ -8,6 +8,7 @@
 <div class="app-shell analysis-shell">
 {% with analysis_section = "logs" %}{% include "partials/analysis_menu.html" %}{% endwith %}
 <main class="workspace-main">
+{% with section = "logs" %}{% include "partials/breadcrumb.html" %}{% endwith %}
 <header class="workspace-heading"><h1>{{ tr("Log Explorer") }}</h1><span id="log-investigation-nav" hidden><a id="log-investigation" class="button">{{ tr("Anomaly activity") }}</a></span></header>
 <section id="login-panel" class="panel"><header class="panel-heading"><h2>{{ tr("Sign in to private datasets") }}</h2></header><form id="login-form" class="source-controls"><label>{{ tr("Username") }}<input name="username" autocomplete="username" required maxlength="100"></label><label>{{ tr("Password") }}<input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label><button class="primary">{{ tr("Sign in") }}</button></form></section>
 <p id="logs-status" role="status">{{ tr("Authentication required.") }}</p><button id="logs-logout" hidden>{{ tr("Sign out") }}</button>

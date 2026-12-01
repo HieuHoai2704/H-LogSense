@@ -1732,5 +1732,7 @@
     "one": "{0} Vorfall",
     "other": "{0} Vorfälle"
   },
-  "Run detectors": "Detektoren ausführen"
+  "Run detectors": "Detektoren ausführen",
+  "Breadcrumb": "Brotkrümelnavigation",
+  "Explain": "Erklärung"
 }

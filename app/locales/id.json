@@ -1684,5 +1684,7 @@
   "{0} on {1}": "{0} di {1}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}: skor Isolation Forest {1} di bawah ambang {2} ({3} kejadian dalam jendela).",
   "{0} incidents": "{0} insiden",
-  "Run detectors": "Jalankan detektor"
+  "Run detectors": "Jalankan detektor",
+  "Breadcrumb": "Jejak navigasi",
+  "Explain": "Penjelasan"
 }

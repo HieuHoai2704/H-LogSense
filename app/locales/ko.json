@@ -1684,5 +1684,7 @@
   "{0} on {1}": "{1}의 {0}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}: Isolation Forest 점수 {1}이(가) 임계값 {2}보다 낮습니다(구간 내 이벤트 {3}개).",
   "{0} incidents": "인시던트 {0}개",
-  "Run detectors": "탐지기 실행"
+  "Run detectors": "탐지기 실행",
+  "Breadcrumb": "이동 경로",
+  "Explain": "설명"
 }

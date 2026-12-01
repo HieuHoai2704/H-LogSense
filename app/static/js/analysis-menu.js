@@ -20,6 +20,17 @@
   }
   window.analysisMenu = { setDataset };
 
+  // "Explain" links show a short explanation under their heading. Delegated, so a fragment reload keeps working.
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest(".explain-toggle");
+    if (!toggle) return;
+    const text = document.getElementById(toggle.getAttribute("aria-controls"));
+    if (!text) return;
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(open));
+    text.hidden = !open;
+  });
+
   // Report pages: choosing another dataset shows it at once (the button stays for no-script use).
   for (const select of document.querySelectorAll(".dataset-picker select")) {
     const button = select.form.querySelector("button");

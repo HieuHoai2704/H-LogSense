@@ -1735,5 +1735,7 @@
     "one": "{0} incident",
     "other": "{0} incidenten"
   },
-  "Run detectors": "Detectoren uitvoeren"
+  "Run detectors": "Detectoren uitvoeren",
+  "Breadcrumb": "Kruimelpad",
+  "Explain": "Uitleg"
 }

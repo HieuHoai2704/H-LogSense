@@ -1,0 +1,4 @@
+{# An "Explain" link that shows a short explanation under a heading, instead of help text that is always on screen.
+   Import "with context". The script lives in analysis-menu.js. #}
+{% macro explain(id) %}<button type="button" class="explain-toggle" aria-expanded="false" aria-controls="{{ id }}">{{ tr("Explain") }}</button>{% endmacro %}
+{% macro explain_text(id, text) %}<p id="{{ id }}" class="explain-text" hidden>{{ text }}</p>{% endmacro %}

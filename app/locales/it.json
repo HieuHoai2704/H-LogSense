@@ -1729,5 +1729,7 @@
     "one": "{0} incidente",
     "other": "{0} incidenti"
   },
-  "Run detectors": "Esegui i rilevatori"
+  "Run detectors": "Esegui i rilevatori",
+  "Breadcrumb": "Percorso",
+  "Explain": "Spiegazione"
 }

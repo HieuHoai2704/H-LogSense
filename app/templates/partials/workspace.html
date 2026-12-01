@@ -1,3 +1,4 @@
+{% from "partials/explain.html" import explain, explain_text with context %}
 {% macro cell(c, detector='') %}
 <a href="{{ filter_url(selection_start='' if c.selected else c.start, selection_end='' if c.selected else c.end, selection_detector='' if c.selected else detector) }}" data-workspace-link data-cell data-start="{{ c.start }}" data-end="{{ c.end }}" data-detector="{{ detector }}" data-count="{{ c.count }}" data-priority="{{ c.priority }}" data-volume="{{ c.volume }}" data-coverage="{{ c.coverage }}" data-breakdown="{{ c.severity|tojson|forceescape }}" data-label="{{ c.full_label }}" class="heat priority-{{ c.priority }} volume-{{ c.volume }} coverage-{{ c.coverage }}{% if c.selected %} selected-cell{% endif %}" aria-current="{{ 'true' if c.selected else 'false' }}" aria-label="{{ 'Overall' if not detector else view.facets.detector|selectattr('value','equalto',detector)|map(attribute='label')|first }} · {{ c.full_label }} · {{ c.count }} anomalies · {{ ['None','Low','Medium','High','Critical'][c.priority] }} · {{ c.coverage }} coverage{% if c.selected %} · selected{% endif %}" tabindex="-1">
   {% if c.count %}<span class="priority-letter" aria-hidden="true">{{ ['','L','M','H','C'][c.priority] }}</span><span>{{ c.count }}</span>{% else %}<span>{{ '0' if c.coverage=='complete' else '!' if c.coverage=='missing' else '—' }}</span>{% endif %}
@@ -37,14 +38,14 @@
 {% if chips %}<div class="active-filters" aria-label="{{ tr("Applied filters") }}">{% for chip in chips %}<a href="{{ chip.url }}" data-workspace-link class="filter-chip" aria-label="Remove {{ chip.label }}">{{ chip.label }} <span aria-hidden="true">×</span></a>{% endfor %}</div>{% endif %}
 
 <section class="incident-stats" aria-label="{{ tr("Summary") }}">
-  <div class="stat-tile"><span>{{ tr("Incidents") }}</span><strong>{{ view.incidents.total }}</strong><small>{{ plural(view.incidents.open, "{0} needs attention", "{0} need attention") }}</small></div>
-  <div class="stat-tile"><span>{{ tr("High / Critical") }}</span><strong class="severity-critical">{{ view.high_critical_count }}</strong><small>{{ plural(view.scope_count, "of {0} anomaly", "of {0} anomalies") }}</small></div>
-  <div class="stat-tile"><span>{{ tr("Affected hosts") }}</span><strong>{{ view.affected_hosts }}</strong><small>{{ tr("in this scope") }}</small></div>
-  <div class="stat-tile"><span>{{ tr("Anomaly peak") }}</span>{% if view.peak %}<strong class="stat-time">{{ view.peak.cell.full_label.split(' – ')[0][:17] }}</strong><small>{{ plural(view.peak.cell.count, "{0} anomaly", "{0} anomalies") }}</small>{% else %}<strong>—</strong><small>{{ tr("No anomalies") }}</small>{% endif %}</div>
+  <a class="stat-tile" href="#incidents-title"><span>{{ tr("Incidents") }}</span><strong>{{ view.incidents.total }}</strong><small>{{ plural(view.incidents.open, "{0} needs attention", "{0} need attention") }}</small></a>
+  <a class="stat-tile" data-workspace-link href="{{ filter_url(severity=['High', 'Critical']) }}#events-title"><span>{{ tr("High / Critical") }}</span><strong class="severity-critical">{{ view.high_critical_count }}</strong><small>{{ plural(view.scope_count, "of {0} anomaly", "of {0} anomalies") }}</small></a>
+  <a class="stat-tile" href="#facet-rail"><span>{{ tr("Affected hosts") }}</span><strong>{{ view.affected_hosts }}</strong><small>{{ tr("in this scope") }}</small></a>
+  {% if view.peak %}<a class="stat-tile" data-workspace-link href="{{ filter_url(selection_start=view.peak.cell.start, selection_end=view.peak.cell.end, selection_detector='') }}#events-title"><span>{{ tr("Anomaly peak") }}</span><strong class="stat-time">{{ view.peak.cell.full_label.split(' – ')[0][:17] }}</strong><small>{{ plural(view.peak.cell.count, "{0} anomaly", "{0} anomalies") }}</small></a>{% else %}<div class="stat-tile"><span>{{ tr("Anomaly peak") }}</span><strong>—</strong><small>{{ tr("No anomalies") }}</small></div>{% endif %}
 </section>
 
 <section class="panel trend-panel" aria-labelledby="trend-title">
-  <header class="panel-heading"><div><h2 id="trend-title">{{ tr("Anomalies over time") }}</h2>
+  <header class="panel-heading"><div><h2 id="trend-title">{{ tr("Anomalies over time") }} {{ explain("trend-help") }}</h2>{{ explain_text("trend-help", tr("Hover or focus a point for its interval and anomaly count. Drag across the chart to select a range.")) }}
     <p class="trend-summary">{% if view.peak %}{{ plural(view.incidents.total, "{0} incident in this scope.", "{0} incidents in this scope.") }} {{ plural(view.peak.cell.count, "The peak is {0} with {1} anomaly", "The peak is {0} with {1} anomalies", view.peak.cell.full_label.split(' – ')[0][:17], view.peak.cell.count) }}{% if view.peak.host %}{{ tr(", mostly on {0}", view.peak.host) }}{% endif %}.{% else %}{{ tr("No anomalies in this scope.") }}{% endif %}</p></div>
     <div class="trend-legend"><span><b aria-hidden="true">◆</b> {{ tr("Critical") }}</span><span><b aria-hidden="true">▲</b> {{ tr("High") }}</span><span><b aria-hidden="true">●</b> {{ tr("Medium") }}</span><span><b aria-hidden="true">○</b> {{ tr("Low") }}</span>{% if view.chart.volume %}<label class="volume-toggle"><input type="checkbox" id="volume-toggle"> {{ tr("Show log volume") }}</label>{% endif %}</div>
   </header>
@@ -53,7 +54,7 @@
     <span class="time-caption">{{ view.range_label }}</span>
   </div>
   <div id="range-selection-form" class="custom-range" hidden><label>{{ tr("Selection start (UTC)") }}<input id="selection-input-start" type="datetime-local" step="1" value="{{ view.state.start_time[:19] }}"></label><label>{{ tr("Selection end (UTC)") }}<input id="selection-input-end" type="datetime-local" step="1" value="{{ view.state.end_time[:19] }}"></label><button type="button" id="select-exact-range">{{ tr("Select interval") }}</button></div>
-  <div class="trend-chart{% if view.state.selection_start %} has-selection{% endif %}" title="{{ tr("Hover or focus a point for its interval and anomaly count. Drag across the chart to select a range.") }}" style="--bins:{{ view.timeline.bins }}">
+  <div class="trend-chart{% if view.state.selection_start %} has-selection{% endif %}" style="--bins:{{ view.timeline.bins }}">
     <span class="trend-axis trend-max" aria-hidden="true">{{ view.chart.maximum }}</span><span class="trend-axis trend-zero" aria-hidden="true">0</span>
     <div class="trend-plot">
       {% for band in view.chart.bands %}<span class="incident-band" style="left:{{ band.left }}%;width:{{ band.width }}%" aria-hidden="true"><i>#{{ band.number }}</i></span>{% endfor %}
@@ -82,7 +83,7 @@
     {{ facet('service', 'Components') }}
   </aside>
   <section class="panel incident-panel" aria-labelledby="incidents-title">
-    <header class="panel-heading"><div><h2 id="incidents-title" tabindex="-1" title="{{ tr("Anomalies in overlapping time windows, or on the same host or component at most 10 minutes apart, form one incident of at most 60 minutes. Order: needs attention, priority, newest.") }}">{{ tr("Incidents") }} <span>{{ view.incidents.total }}</span></h2></div></header>
+    <header class="panel-heading"><div><h2 id="incidents-title" tabindex="-1">{{ tr("Incidents") }} <span>{{ view.incidents.total }}</span> {{ explain("incidents-help") }}</h2>{{ explain_text("incidents-help", tr("Anomalies in overlapping time windows, or on the same host or component at most 10 minutes apart, form one incident of at most 60 minutes. Order: needs attention, priority, newest.")) }}</div></header>
     {% if view.truncated %}<p class="evidence-note">{{ tr("Only the first {0} anomalies of this scope were grouped. Narrow the time range or filters.", 5000) }}</p>{% endif %}
     <ol class="incident-list">
     {% for inc in view.incidents.shown %}

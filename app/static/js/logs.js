@@ -170,7 +170,7 @@
         tr.append(td);
         body.append(tr);
       }
-      document.getElementById("logs-count").textContent = data.count;
+      document.getElementById("logs-count").textContent = new Intl.NumberFormat(document.documentElement.lang || undefined).format(data.count);
       document.getElementById("logs-snapshot").textContent = "";
       document.getElementById("log-page").textContent =
         t("Page {0} · {1} displayed", index + 1, data.items.length);

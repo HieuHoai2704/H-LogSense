@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set analysis_section = "users" %}
+{% set crumb_extra = user.username %}
 {% from "bootstrap5/form.html" import render_field %}
 {% block title %}{{ tr("Edit account") }} · {{ app_name }}{% endblock %}
 {% block content %}
