@@ -1688,5 +1688,9 @@
   "Breadcrumb": "面包屑导航",
   "Explain": "说明",
   "Collapse menu": "收起菜单",
-  "Expand menu": "展开菜单"
+  "Expand menu": "展开菜单",
+  "Sign in to {0}": "登录 {0}",
+  "or": "或",
+  "Sign in as an administrator": "以管理员身份登录",
+  "Back to staff sign-in": "返回员工登录"
 }

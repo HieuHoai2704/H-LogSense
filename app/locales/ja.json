@@ -1688,5 +1688,9 @@
   "Breadcrumb": "パンくずリスト",
   "Explain": "説明",
   "Collapse menu": "メニューを折りたたむ",
-  "Expand menu": "メニューを展開"
+  "Expand menu": "メニューを展開",
+  "Sign in to {0}": "{0} にサインイン",
+  "or": "または",
+  "Sign in as an administrator": "管理者としてサインイン",
+  "Back to staff sign-in": "スタッフのサインインに戻る"
 }

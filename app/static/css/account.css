@@ -1,14 +1,14 @@
-/* Sign-in and password pages: a black and white card with a diagonal panel. Switching to the
-   administrator portal sweeps the panel to the other side and inverts the palette. */
+/* Sign-in and password pages: one narrow column on a plain dark page, as in mature product sign-ins.
+   Black and white only; the one bright element is the main button. */
 :root {
-  --ink: #0b0b0c;
-  --ink-2: #151517;
-  --paper: #f4f4f2;
-  --line: rgba(244, 244, 242, 0.55);
-  --muted: #a6a6a6;
+  --bg: #0a0a0a;
+  --field: #111111;
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --text: #ededed;
+  --muted: #a1a1a1;
+  --faint: #737373;
   --danger: #ff8a80;
-  --glow: rgba(244, 244, 242, 0.28);
-  --ease: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 * { box-sizing: border-box; }
@@ -17,269 +17,141 @@ html.auth-root, .auth-body {
   color-scheme: dark;
   margin: 0;
   min-height: 100%;
-  background: radial-gradient(circle at 20% 0%, #222 0, var(--ink) 55%) fixed, var(--ink);
-  color: var(--paper);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
-
 .auth-body { display: flex; flex-direction: column; min-height: 100vh; }
+a { color: var(--text); text-decoration: underline; text-decoration-color: #5a5a5a; text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-/* ---- top navigation ---- */
-.auth-nav {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid rgba(244, 244, 242, 0.12);
-  background: rgba(11, 11, 12, 0.85);
-  backdrop-filter: blur(8px);
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-.auth-brand { display: flex; align-items: center; gap: 0.55rem; color: var(--paper); font-weight: 700; font-size: 1.1rem; text-decoration: none; }
-.auth-brand img { border-radius: 6px; background: var(--paper); }
-.auth-tabs { display: flex; gap: 0.25rem; margin: 0 auto; padding: 0.25rem; border: 1px solid rgba(244, 244, 242, 0.18); border-radius: 999px; }
-.auth-tabs a { color: var(--muted); text-decoration: none; padding: 0.4rem 1rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem; transition: background 0.2s, color 0.2s; white-space: nowrap; }
-.auth-tabs a:hover { color: var(--paper); }
-.auth-tabs a[aria-current="page"] { background: var(--paper); color: var(--ink); }
-.auth-tabs a:focus-visible, .auth-switch a:focus-visible, .auth-button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
-.auth-nav .language-picker { margin: 0; color: var(--muted); font-size: 0.85rem; }
-.auth-nav .language-picker select {
+/* ---- top bar: brand on the left, language on the right ---- */
+.auth-nav { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; }
+.auth-brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none; }
+.auth-brand img { border-radius: 5px; background: var(--text); }
+.language-picker { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 13px; }
+.language-picker label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.language-picker select {
   -webkit-appearance: none;
   appearance: none;
-  min-width: 9.5rem;
-  padding: 0.35rem 2rem 0.35rem 0.75rem;
-  border: 1px solid rgba(244, 244, 242, 0.25);
-  border-radius: 8px;
-  color: var(--paper);
-  background: var(--ink-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f4f4f2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.65rem center;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
+  color: var(--text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 13px;
   cursor: pointer;
 }
-.auth-nav .language-picker select:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
-.auth-nav .language-picker option { color: var(--paper); background: var(--ink-2); }
+.language-picker select option { background: var(--field); }
 
-.auth-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem 1rem; }
-.auth-footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 1rem; }
+/* ---- the column ---- */
+.auth-main { flex: 1; display: flex; justify-content: center; padding: 72px 16px 48px; }
+.auth-column { width: 100%; max-width: 340px; }
+.auth-card { display: block; }
+.auth-mark { display: block; margin: 0 auto 20px; border-radius: 8px; background: var(--text); }
+.auth-card h1 { margin: 0 0 24px; font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; text-align: center; }
+.auth-lead { margin: -12px 0 20px; color: var(--muted); font-size: 13px; text-align: center; }
+.auth-lead strong { color: var(--text); font-weight: 600; }
 
-.auth-flash { margin: 0; width: min(780px, 100%); padding: 0.6rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--ink-2); }
-.auth-flash-danger { border-color: var(--danger); color: var(--danger); }
-.auth-flash-success { border-color: var(--paper); }
+/* Only the form of the current mode is shown; the server sets the mode, the script switches it. */
+.auth-card[data-mode] .form-box { display: none; }
+.auth-card[data-mode="staff"] .pane-staff,
+.auth-card[data-mode="signup"] .pane-signup,
+.auth-card[data-mode="admin"] .pane-admin { display: block; }
 
-/* ---- the card ---- */
-/* Registered colours interpolate, so switching portal fades the palette while the panel sweeps across.
-   Browsers without @property simply switch the colours. */
-@property --card { syntax: "<color>"; inherits: true; initial-value: #0b0b0c; }
-@property --panel { syntax: "<color>"; inherits: true; initial-value: #f4f4f2; }
-@property --panel-soft { syntax: "<color>"; inherits: true; initial-value: #7d7d7d; }
-@property --text { syntax: "<color>"; inherits: true; initial-value: #f4f4f2; }
-@property --panel-text { syntax: "<color>"; inherits: true; initial-value: #0b0b0c; }
-@property --field-line { syntax: "<color>"; inherits: true; initial-value: rgba(244, 244, 242, 0.55); }
-@property --field-muted { syntax: "<color>"; inherits: true; initial-value: #a6a6a6; }
-@property --field-danger { syntax: "<color>"; inherits: true; initial-value: #ff8a80; }
-
-.auth-card {
-  position: relative;
-  width: min(780px, 100%);
-  height: 480px;
-  overflow: hidden;
-  border: 2px solid var(--paper);
-  border-radius: 14px;
-  color: var(--text);
-  background: var(--card);
-  box-shadow: 0 0 28px var(--glow), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --card: #0b0b0c;
-  --panel: #f4f4f2;
-  --panel-soft: #7d7d7d;
-  --text: #f4f4f2;
-  --panel-text: #0b0b0c;
-  --field-line: rgba(244, 244, 242, 0.55);
-  --field-muted: #a6a6a6;
-  --field-danger: #ff8a80;
-  transition: --card 0.9s var(--ease) 0.25s, --panel 0.9s var(--ease) 0.25s, --panel-soft 0.9s var(--ease) 0.25s,
-    --text 0.9s var(--ease) 0.25s, --panel-text 0.9s var(--ease) 0.25s, --field-line 0.9s var(--ease) 0.25s,
-    --field-muted 0.9s var(--ease) 0.25s, --field-danger 0.9s var(--ease) 0.25s;
-}
-/* Administrator mode: the palette inverts. */
-.auth-card[data-mode="admin"] {
-  --card: #f4f4f2;
-  --panel: #0b0b0c;
-  --panel-soft: #4a4a4a;
-  --text: #0b0b0c;
-  --panel-text: #f4f4f2;
-  --field-line: rgba(11, 11, 12, 0.5);
-  --field-muted: #555555;
-  --field-danger: #b3261e;
-}
-
-/* Diagonal panel behind the welcome text: on the right for staff sign-in, on the left for sign-up and
-   the administrator. Both positions are four-point polygons, so the browser interpolates the sweep. */
-.auth-panel-shape {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--panel-soft) 0%, var(--panel) 58%);
-  clip-path: polygon(40% 0, 100% 0, 100% 100%, 76% 100%);
-  transition: clip-path 0.9s var(--ease) 0.2s;
-  will-change: clip-path;
-}
-.auth-card:is([data-mode="signup"], [data-mode="admin"]) .auth-panel-shape { clip-path: polygon(0 0, 60% 0, 24% 100%, 0 100%); }
-.auth-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
-}
-
-.form-box, .info-content { position: absolute; top: 0; height: 100%; width: 50%; display: flex; flex-direction: column; justify-content: center; z-index: 1; }
-.side-left { left: 0; }
-.side-right { right: 0; }
-.form-box.side-left { padding: 0 40px; }
-.form-box.side-right { padding: 0 44px; }
-.info-content { pointer-events: none; color: var(--panel-text); }
-.info-content.side-right { padding: 0 40px 40px 130px; text-align: right; }
-.info-content.side-left { padding: 0 150px 40px 40px; }
-.info-content.side-right .info-badge { align-self: flex-end; }
-/* Only the visible pane takes clicks. */
-.auth-card .pane { pointer-events: none; }
-.auth-card[data-mode="staff"] .form-box.pane-staff,
-.auth-card[data-mode="signup"] .form-box.pane-signup,
-.auth-card[data-mode="admin"] .form-box.pane-admin { pointer-events: auto; }
-
-.form-box h1 { margin: 0 0 0.75rem; font-size: 2rem; text-align: center; letter-spacing: 0.02em; }
-.form-box.compact h1 { margin-bottom: 0.25rem; font-size: 1.8rem; }
-.form-box.compact .auth-field { margin: 0.55rem 0 0.75rem; }
-.info-content h2 { margin: 0.25rem 0 0.5rem; font-size: 2.1rem; line-height: 1.1; letter-spacing: 0.04em; }
-.info-content p { margin: 0; font-size: 0.95rem; }
-.info-badge { display: inline-flex; align-items: center; gap: 0.35rem; align-self: flex-start; padding: 0.15rem 0.65rem; border: 1.5px solid currentColor; border-radius: 999px; font-size: 0.75rem !important; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-
-/* Staggered slide with blur. A hidden pane waits off its own side; the leaving pane goes first and the
-   arriving one follows the panel sweep. */
-.animation {
-  transition: transform 0.65s var(--ease), opacity 0.55s ease, filter 0.55s ease;
-  will-change: transform, opacity;
-}
-.side-left .animation { transform: translateX(-115%); opacity: 0; filter: blur(8px); transition-delay: calc(0.05s * var(--d, 0)); }
-.side-right .animation { transform: translateX(115%); opacity: 0; filter: blur(8px); transition-delay: calc(0.05s * var(--d, 0)); }
-.auth-card[data-mode="staff"] .pane-staff .animation,
-.auth-card[data-mode="signup"] .pane-signup .animation,
-.auth-card[data-mode="admin"] .pane-admin .animation {
-  transform: translateX(0);
-  opacity: 1;
-  filter: blur(0);
-  transition-delay: calc(0.5s + 0.06s * var(--d, 0));
-}
-
-/* First paint: the visible pane slides in once; switching then uses the transitions above. */
-@keyframes auth-in { from { transform: translateX(-40px); opacity: 0; filter: blur(8px); } }
-@keyframes auth-in-right { from { transform: translateX(40px); opacity: 0; filter: blur(8px); } }
-.auth-card.intro[data-mode="staff"] .pane-staff .animation,
-.auth-card.intro[data-mode="signup"] .pane-signup .animation,
-.auth-card.intro[data-mode="admin"] .pane-admin .animation {
-  animation: auth-in 0.7s var(--ease) backwards;
-  animation-delay: calc(0.07s * var(--d, 0));
-  transition: none;
-}
-.auth-card.intro .side-right .animation { animation-name: auth-in-right; }
-.auth-card.intro, .auth-card.intro .auth-panel-shape { transition: none; }
-
-/* ---- fields: underline inputs with a floating label and an icon ---- */
-.auth-field { position: relative; margin: 0.9rem 0 1.1rem; }
-.auth-field input {
+/* ---- fields: label above, input below ---- */
+.auth-field { margin-bottom: 16px; }
+.auth-label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.auth-label-row label { font-size: 13px; font-weight: 600; }
+.auth-aside { color: var(--muted); font-size: 13px; }
+.auth-input { position: relative; }
+.auth-input input {
   width: 100%;
-  height: 2.6rem;
-  padding: 0.9rem 1.8rem 0.2rem 0;
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid var(--field-line);
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--field);
   color: var(--text);
   font: inherit;
-  font-weight: 500;
-  outline: none;
-  transition: border-color 0.3s;
+  font-size: 15px;
 }
-.auth-field label { position: absolute; left: 0; top: 50%; transform: translateY(-50%); color: var(--field-muted); font-size: 0.95rem; pointer-events: none; transition: 0.25s ease; }
-.auth-field input:focus, .auth-field input:not(:placeholder-shown) { border-bottom-color: var(--text); }
-.auth-field input:focus ~ label, .auth-field input:not(:placeholder-shown) ~ label { top: -0.1rem; font-size: 0.75rem; color: var(--text); transform: none; }
-.auth-field .auth-icon { position: absolute; right: 0; top: 1.25rem; transform: translateY(-50%); color: var(--field-muted); }
-.auth-field input:focus ~ .auth-icon { color: var(--text); }
-/* Show / hide password: an eye button in place of the lock icon. */
+.auth-input input:focus { outline: none; border-color: #8f8f8f; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.08); }
+.auth-input:has(.auth-reveal) input { padding-right: 44px; }
+.auth-field.has-error input { border-color: var(--danger); }
+.auth-error { display: block; margin-top: 6px; color: var(--danger); font-size: 13px; }
+p.auth-error { margin: 0 0 12px; }
+
 .auth-reveal {
   position: absolute;
-  right: -6px;
-  top: 1.25rem;
-  transform: translateY(-50%);
+  top: 4px;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
-  color: var(--field-muted);
+  border-radius: 4px;
   background: transparent;
+  color: var(--muted);
   cursor: pointer;
 }
-.auth-reveal:hover, .auth-reveal[aria-pressed="true"] { color: var(--text); }
-.auth-reveal:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
-.auth-reveal .auth-icon { position: static; transform: none; color: inherit; }
-.auth-reveal .reveal-show { display: contents; }
+.auth-reveal:hover { color: var(--text); }
 .auth-reveal .reveal-hide, .auth-reveal[aria-pressed="true"] .reveal-show { display: none; }
-.auth-reveal[aria-pressed="true"] .reveal-hide { display: contents; }
-.auth-field input[type="password"], .auth-field input[data-revealed] { padding-right: 2.2rem; }
-.auth-field.has-error input { border-bottom-color: var(--field-danger); }
-.auth-error { display: block; margin-top: 0.3rem; color: var(--field-danger); font-size: 0.78rem; }
-.auth-field:has(.auth-error) .auth-icon { top: 1.25rem; }
+.auth-reveal[aria-pressed="true"] .reveal-hide { display: inline; }
+.auth-icon { display: block; }
 
+/* ---- actions ---- */
 .auth-button {
-  display: block;
   width: 100%;
-  height: 2.75rem;
-  margin-top: 0.5rem;
-  border: 2px solid var(--text);
-  border-radius: 999px;
+  height: 40px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 6px;
   background: var(--text);
-  color: var(--card);
+  color: var(--bg);
   font: inherit;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
-/* Hover inverts the button in place (no sliding layer that could show as a line under it). */
-.auth-button:hover { background: transparent; color: var(--text); }
-
-/* The button never travels sideways: it fades and un-blurs in place while the fields slide. */
-@keyframes auth-fade { from { opacity: 0; filter: blur(6px); } }
-.auth-card .auth-button.animation { transform: none !important; transition-property: opacity, filter; transition-duration: 0.45s; }
-.auth-card.intro .auth-button.animation { animation-name: auth-fade !important; }
-
-.auth-switch { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin: 1rem 0 0; font-size: 0.85rem; color: var(--field-muted); text-align: center; }
-.auth-switch a { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-
-/* ---- single-panel pages (forgot / reset) ---- */
-.auth-panel { width: min(440px, 100%); padding: 2rem 2.25rem; border: 2px solid var(--paper); border-radius: 14px; background: var(--ink); box-shadow: 0 0 28px var(--glow); --text: var(--paper); --card: var(--ink); }
-.auth-panel h1 { margin: 0 0 0.4rem; font-size: 1.6rem; }
-.auth-lead { margin: 0 0 1rem; color: var(--muted); }
-
-/* ---- narrow screens: one column, no diagonal ---- */
-@media (max-width: 720px) {
-  .auth-nav { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 1rem; }
-  .auth-tabs { order: 3; width: 100%; overflow-x: auto; margin: 0; }
-  .auth-nav .language-picker { margin-left: auto; }
-  .auth-card { height: auto; min-height: 520px; }
-  .auth-panel-shape, .info-content { display: none; }
-  .form-box { position: relative; width: 100%; padding: 2rem 1.5rem !important; }
-  .auth-card .animation { animation: none !important; transform: none !important; opacity: 1 !important; filter: none !important; transition: none; }
-  .auth-card .form-box.pane { display: none; }
-  .auth-card[data-mode="staff"] .form-box.pane-staff,
-  .auth-card[data-mode="signup"] .form-box.pane-signup,
-  .auth-card[data-mode="admin"] .form-box.pane-admin { display: flex; }
+.auth-button:hover { background: #ffffff; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 24px 0; color: var(--faint); font-size: 12px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
 }
+.auth-secondary:hover { border-color: #6a6a6a; }
+.auth-secondary .auth-icon { width: 16px; height: 16px; color: var(--muted); }
+.auth-switch { margin: 24px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 
-@media (prefers-reduced-motion: reduce) {
-  .auth-card, .auth-card * { transition-duration: 0.01s !important; transition-delay: 0s !important; animation: none !important; }
+/* ---- notices ---- */
+.auth-flash { margin: 0 0 20px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13px; }
+.auth-flash-danger { border-color: rgb(255 138 128 / 0.5); color: var(--danger); }
+.auth-flash code { color: var(--text); }
+
+/* ---- footer ---- */
+.auth-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; padding: 20px 24px; color: var(--faint); font-size: 12px; }
+.auth-footer nav { display: flex; gap: 20px; }
+.auth-footer a { color: var(--faint); text-decoration: none; }
+.auth-footer a:hover { color: var(--text); }
+
+@media (max-width: 480px) {
+  .auth-nav { padding: 0 16px; }
+  .auth-main { padding-top: 40px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-button, .auth-secondary, .auth-input input { transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s; }
 }

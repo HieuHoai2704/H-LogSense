@@ -1688,5 +1688,9 @@
   "Breadcrumb": "เส้นทางนำทาง",
   "Explain": "คำอธิบาย",
   "Collapse menu": "ย่อเมนู",
-  "Expand menu": "ขยายเมนู"
+  "Expand menu": "ขยายเมนู",
+  "Sign in to {0}": "ลงชื่อเข้าใช้ {0}",
+  "or": "หรือ",
+  "Sign in as an administrator": "ลงชื่อเข้าใช้ในฐานะผู้ดูแลระบบ",
+  "Back to staff sign-in": "กลับไปที่การลงชื่อเข้าใช้ของพนักงาน"
 }

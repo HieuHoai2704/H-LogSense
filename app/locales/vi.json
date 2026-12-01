@@ -1712,5 +1712,9 @@
   "Breadcrumb": "Đường dẫn",
   "Explain": "Giải thích",
   "Collapse menu": "Thu gọn menu",
-  "Expand menu": "Mở rộng menu"
+  "Expand menu": "Mở rộng menu",
+  "Sign in to {0}": "Đăng nhập vào {0}",
+  "or": "hoặc",
+  "Sign in as an administrator": "Đăng nhập với tư cách quản trị viên",
+  "Back to staff sign-in": "Quay lại đăng nhập nhân viên"
 }

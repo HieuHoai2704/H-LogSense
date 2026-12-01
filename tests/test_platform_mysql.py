@@ -648,3 +648,24 @@ class PlatformMySQLTests(unittest.TestCase):
         self.assertGreater(progress["incident_count"], 0)
         self.assertIn("status-open", progress["html"])
         self.assertEqual(progress["state"]["incident_status"], ["open"])
+
+    def test_24_pages_before_sign_in_show_nothing_from_the_database(self):
+        # Sign-in, sign-up and password pages are public: they must not name a dataset, a host or a log line.
+        with Session(self.engine) as session, session.begin():
+            event = self.event(session)
+            event.host = "secret-host-r30"
+            event.message = "secret machine check on the fixture"
+        markers = (
+            "Synthetic integration fixture",
+            "Isolated second fixture",
+            "secret-host-r30",
+            "secret machine check",
+        )
+        for path in ("/account/login", "/account/admin", "/account/register", "/account/forgot"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                body = response.get_data(as_text=True)
+                for marker in markers:
+                    self.assertNotIn(marker, body)
+                self.assertNotIn("analysis-menu", body)

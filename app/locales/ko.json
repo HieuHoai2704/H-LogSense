@@ -1688,5 +1688,9 @@
   "Breadcrumb": "이동 경로",
   "Explain": "설명",
   "Collapse menu": "메뉴 접기",
-  "Expand menu": "메뉴 펼치기"
+  "Expand menu": "메뉴 펼치기",
+  "Sign in to {0}": "{0}에 로그인",
+  "or": "또는",
+  "Sign in as an administrator": "관리자로 로그인",
+  "Back to staff sign-in": "직원 로그인으로 돌아가기"
 }

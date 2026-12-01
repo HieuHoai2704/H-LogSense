@@ -1736,5 +1736,9 @@
   "Breadcrumb": "Brotkrümelnavigation",
   "Explain": "Erklärung",
   "Collapse menu": "Menü einklappen",
-  "Expand menu": "Menü ausklappen"
+  "Expand menu": "Menü ausklappen",
+  "Sign in to {0}": "Bei {0} anmelden",
+  "or": "oder",
+  "Sign in as an administrator": "Als Administrator anmelden",
+  "Back to staff sign-in": "Zurück zur Mitarbeiteranmeldung"
 }

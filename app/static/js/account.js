@@ -16,36 +16,23 @@
 
 })();
 
-// Staff sign-in, sign-up and administrator sign-in share one card. Switching changes its data-mode:
-// the panel sweeps, the forms slide out and in, and the URL and title follow without a reload.
+// Staff sign-in, sign-up and administrator sign-in share one card. Switching changes its data-mode,
+// which shows that mode's form; the URL and title follow without a reload.
 (() => {
   const card = document.querySelector("[data-auth-card]");
   if (!card) return;
   const modes = ["staff", "signup", "admin"];
   const forms = Object.fromEntries(modes.map((mode) => [mode, card.querySelector(".form-box.pane-" + mode)]));
-  const infos = Object.fromEntries(modes.map((mode) => [mode, card.querySelector(".info-content.pane-" + mode)]));
   const url = Object.fromEntries(modes.map((mode) => [mode, forms[mode].querySelector("form").getAttribute("action")]));
-  const tabs = document.querySelectorAll(".auth-tabs [data-auth-switch]");
-  // The entrance animation is decoration: if a window does not paint frames, the form still appears.
-  setTimeout(() => card.classList.remove("intro"), 2000);
 
   function show(mode, push) {
     if (!modes.includes(mode) || card.dataset.mode === mode) return;
-    card.classList.remove("intro");
     card.dataset.mode = mode;
-    for (const name of modes) {
-      forms[name].inert = name !== mode;
-      infos[name].setAttribute("aria-hidden", String(name !== mode));
-    }
-    const tab = mode === "admin" ? "admin" : "staff";
-    for (const link of tabs) {
-      if (link.dataset.authSwitch === tab) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
-    }
+    for (const name of modes) forms[name].inert = name !== mode;
     document.title = card.dataset[mode + "Title"];
     if (push) history.pushState({ mode }, "", url[mode] + (mode === "signup" ? "" : location.search));
     const target = forms[mode].querySelector("input:not([type=hidden])");
-    setTimeout(() => target?.focus({ preventScroll: true }), 850);
+    target?.focus({ preventScroll: true });
   }
 
   document.addEventListener("click", (event) => {

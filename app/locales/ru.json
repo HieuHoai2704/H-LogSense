@@ -1733,5 +1733,9 @@
   "Breadcrumb": "Навигационная цепочка",
   "Explain": "Пояснение",
   "Collapse menu": "Свернуть меню",
-  "Expand menu": "Развернуть меню"
+  "Expand menu": "Развернуть меню",
+  "Sign in to {0}": "Вход в {0}",
+  "or": "или",
+  "Sign in as an administrator": "Войти как администратор",
+  "Back to staff sign-in": "Вернуться ко входу для сотрудников"
 }

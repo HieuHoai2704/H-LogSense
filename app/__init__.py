@@ -1,5 +1,6 @@
 """Create the H-logsen Flask application."""
 
+from importlib import metadata
 import os
 import secrets
 
@@ -43,6 +44,10 @@ def create_app(config_overrides=None):
     """Build an application with its configuration and initial routes."""
     app = Flask(__name__)
     app.jinja_env.globals["app_name"] = APP_NAME
+    try:
+        app.jinja_env.globals["app_version"] = metadata.version(APP_NAME)
+    except metadata.PackageNotFoundError:  # running from a source tree that was never installed
+        app.jinja_env.globals["app_version"] = ""
     init_analysis_menu(app)
     version_static_files(app)
     profile = os.environ.get("LOGSENSE_PROFILE", "development")

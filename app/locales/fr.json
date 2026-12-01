@@ -1739,5 +1739,9 @@
   "Breadcrumb": "Fil d’Ariane",
   "Explain": "Explication",
   "Collapse menu": "Réduire le menu",
-  "Expand menu": "Développer le menu"
+  "Expand menu": "Développer le menu",
+  "Sign in to {0}": "Se connecter à {0}",
+  "or": "ou",
+  "Sign in as an administrator": "Se connecter en tant qu’administrateur",
+  "Back to staff sign-in": "Retour à la connexion du personnel"
 }

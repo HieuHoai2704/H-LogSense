@@ -1688,5 +1688,9 @@
   "Breadcrumb": "Jejak navigasi",
   "Explain": "Penjelasan",
   "Collapse menu": "Ciutkan menu",
-  "Expand menu": "Bentangkan menu"
+  "Expand menu": "Bentangkan menu",
+  "Sign in to {0}": "Masuk ke {0}",
+  "or": "atau",
+  "Sign in as an administrator": "Masuk sebagai administrator",
+  "Back to staff sign-in": "Kembali ke masuk staf"
 }

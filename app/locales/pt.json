@@ -1739,5 +1739,9 @@
   "Breadcrumb": "Trilha de navegação",
   "Explain": "Explicação",
   "Collapse menu": "Recolher menu",
-  "Expand menu": "Expandir menu"
+  "Expand menu": "Expandir menu",
+  "Sign in to {0}": "Entrar no {0}",
+  "or": "ou",
+  "Sign in as an administrator": "Entrar como administrador",
+  "Back to staff sign-in": "Voltar ao acesso da equipe"
 }

@@ -1688,5 +1688,9 @@
   "Breadcrumb": "İçerik haritası",
   "Explain": "Açıklama",
   "Collapse menu": "Menüyü daralt",
-  "Expand menu": "Menüyü genişlet"
+  "Expand menu": "Menüyü genişlet",
+  "Sign in to {0}": "{0} hesabına giriş yap",
+  "or": "veya",
+  "Sign in as an administrator": "Yönetici olarak giriş yap",
+  "Back to staff sign-in": "Personel girişine dön"
 }

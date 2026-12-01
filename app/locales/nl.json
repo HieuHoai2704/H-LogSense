@@ -1739,5 +1739,9 @@
   "Breadcrumb": "Kruimelpad",
   "Explain": "Uitleg",
   "Collapse menu": "Menu inklappen",
-  "Expand menu": "Menu uitklappen"
+  "Expand menu": "Menu uitklappen",
+  "Sign in to {0}": "Inloggen bij {0}",
+  "or": "of",
+  "Sign in as an administrator": "Inloggen als beheerder",
+  "Back to staff sign-in": "Terug naar inloggen voor medewerkers"
 }

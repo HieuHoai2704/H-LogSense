@@ -1733,5 +1733,9 @@
   "Breadcrumb": "Percorso",
   "Explain": "Spiegazione",
   "Collapse menu": "Comprimi menu",
-  "Expand menu": "Espandi menu"
+  "Expand menu": "Espandi menu",
+  "Sign in to {0}": "Accedi a {0}",
+  "or": "oppure",
+  "Sign in as an administrator": "Accedi come amministratore",
+  "Back to staff sign-in": "Torna all’accesso del personale"
 }
