@@ -177,3 +177,77 @@ def alert_detail(alert_id):
         history_limit=100,
         evidence_url=f"/api/v1/database/anomalies/{alert.anomaly_id}/evidence?dataset_id={alert.dataset_id}",
     )
+
+
+MAX_TRIAGE = 5000
+
+
+@alerts_api.post("/api/v1/incidents/triage")
+@roles("staff", "admin")
+def triage_incident():
+    """Set the status of an incident, take it (assign it to yourself) or release it, and add a note.
+
+    The incident is sent as the ids of its anomalies; each gets the same triage row, so the state
+    survives when another time range or filter groups the anomalies differently."""
+    from datetime import datetime, timezone
+
+    from app.domain import TRIAGE_STATUSES, AnomalyNote, AnomalyTriage
+    from app.models import AnomalyOutput
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) - {"dataset_id", "anomaly_ids", "status", "assign", "note"}:
+        raise QueryError("Unknown triage fields.")
+    dataset = integer(data.get("dataset_id"), 1, 2**63 - 1, "Dataset")
+    require_dataset(dataset)
+    ids = data.get("anomaly_ids")
+    if (
+        not isinstance(ids, list)
+        or not 1 <= len(ids) <= MAX_TRIAGE
+        or not all(type(i) is int and i > 0 for i in ids)
+    ):
+        raise QueryError("Choose the anomalies of one incident.")
+    status, assign, note = data.get("status"), data.get("assign"), data.get("note")
+    if status is not None and status not in TRIAGE_STATUSES:
+        raise QueryError("Unknown incident status.")
+    if assign not in (None, "me", "nobody"):
+        raise QueryError("Assign to yourself or to nobody.")
+    if note is not None and (not isinstance(note, str) or not note.strip() or len(note) > 1000):
+        raise QueryError("A note is 1 to 1000 characters.")
+    ids = sorted(set(ids))
+    known = set(
+        db.session.scalars(
+            select(AnomalyOutput.id).where(AnomalyOutput.dataset_id == dataset, AnomalyOutput.id.in_(ids))
+        )
+    )
+    if known != set(ids):
+        raise QueryError("Some anomalies are not in this dataset.")
+    moment = datetime.now(timezone.utc)
+    existing = {
+        row.anomaly_id: row
+        for row in db.session.scalars(
+            select(AnomalyTriage)
+            .where(AnomalyTriage.dataset_id == dataset, AnomalyTriage.anomaly_id.in_(ids))
+            .with_for_update()
+        )
+    }
+    if status is not None or assign is not None:
+        for anomaly_id in ids:
+            row = existing.get(anomaly_id)
+            if row is None:
+                row = AnomalyTriage(dataset_id=dataset, anomaly_id=anomaly_id, status="new")
+                db.session.add(row)
+            if status is not None:
+                row.status = status
+            if assign == "me":
+                row.assignee_id = g.user.id
+                if status is None and row.status == "new":
+                    row.status = "open"  # taking an incident starts work on it
+            elif assign == "nobody":
+                row.assignee_id = None
+            row.updated_by, row.updated_at = g.user.id, moment
+    if note is not None:
+        db.session.add(
+            AnomalyNote(dataset_id=dataset, anomaly_id=ids[0], author_id=g.user.id, body=redact(note.strip()))
+        )
+    db.session.commit()
+    return jsonify(status="saved", anomalies=len(ids))

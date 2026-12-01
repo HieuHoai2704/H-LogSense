@@ -55,7 +55,9 @@ def context(view):
         )
     if view["state"]["q"]:
         chips.append(dict(label=f"Search: {view['state']['q']}", url=filter_url(q="")))
-    return dict(view=view, filter_url=filter_url, chips=chips, say=say, plural=plural)
+    return dict(
+        view=view, filter_url=filter_url, chips=chips, say=say, plural=plural, status_labels=STATUS_LABELS
+    )
 
 
 RENDERED_ONLY = {

@@ -189,3 +189,39 @@ class JobSchedule(Scoped, Model):
     last_job_id: Mapped[int | None] = mapped_column(BigInteger)
     last_error: Mapped[str | None] = mapped_column(String(64))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+TRIAGE_STATUSES = ("new", "open", "resolved")
+
+
+class AnomalyTriage(Scoped, Model):
+    """Who handles an anomaly and how far they got. Set from the incident it belongs to, for every
+    anomaly in it, so a regrouped incident keeps its state."""
+
+    __tablename__ = "anomaly_triage"
+    __table_args__ = (
+        UniqueConstraint("dataset_id", "anomaly_id"),
+        scoped_fk("anomaly_id", "anomaly_outputs", "fk_triage_anomaly_scope"),
+        CheckConstraint("status IN ('new','open','resolved')", name="status"),
+        options(),
+    )
+    anomaly_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=now)
+
+
+class AnomalyNote(Scoped, Model):
+    """A note written on an incident, kept with its lead anomaly."""
+
+    __tablename__ = "anomaly_notes"
+    __table_args__ = (
+        scoped_fk("anomaly_id", "anomaly_outputs", "fk_note_anomaly_scope"),
+        Index("ix_anomaly_notes_dataset_id_anomaly_id", "dataset_id", "anomaly_id"),
+        options(),
+    )
+    anomaly_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(String(1000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=now)

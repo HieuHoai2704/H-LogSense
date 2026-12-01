@@ -277,6 +277,8 @@ document.addEventListener("click", event => {
     if (next.hash) { focusAfterLoad = next.hash.slice(1); next.hash = ""; }
     load(next); return;
   }
+  const assign = target.closest("[data-triage-assign]");
+  if (assign) { saveTriage(assign.closest("form"), assign.dataset.triageAssign); return; }
   const incident = target.closest("[data-incident-toggle]");
   if (incident) {
     const id = incident.closest("[data-incident]").dataset.incident, open = incident.getAttribute("aria-expanded") !== "true";
@@ -382,3 +384,35 @@ window.Investigation = {
 initializeChart();
 // Resolve width-dependent bins once; subsequent renders use the server canonical state.
 if (Math.abs(plotWidth()-applied.width) >= 140) load(stateURL(), "replace");
+
+// Incident triage: status, take or release the incident, and a note. The server keeps it per anomaly,
+// then the fragment reloads so every count and filter shows the new state.
+let triageToken = null;
+async function saveTriage(form, assign = null) {
+  const status = form.elements.status.value, note = form.elements.note.value.trim();
+  const body = { dataset_id: Number(form.dataset.dataset), anomaly_ids: JSON.parse(form.dataset.anomalies) };
+  if (status !== form.dataset.status) body.status = status;
+  if (assign) body.assign = assign;
+  if (note) body.note = note;
+  const message = form.querySelector(".triage-status");
+  if (Object.keys(body).length === 2) { message.textContent = t("Nothing to save."); return; }
+  try {
+    if (!triageToken) triageToken = (await (await fetch("/api/v1/auth/me")).json()).csrf_token;
+    const response = await fetch("/api/v1/incidents/triage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": triageToken },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || t("Operation failed"));
+    load(stateURL(), "none");
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+document.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-incident-triage]");
+  if (!form) return;
+  event.preventDefault();
+  saveTriage(form);
+});
