@@ -128,6 +128,19 @@ def format_number(value: object, language: str | None = None) -> str:
     return text
 
 
+def format_decimal(value: object, places: int = 2, language: str | None = None) -> str:
+    """A number with the interface language's decimal mark: 99,8 in Vietnamese, 99.8 in English."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return str(value)
+    text = f"{float(value):,.{places}f}"  # a fixed number of places, so a column of figures lines up
+    language = language or current_language()
+    if language in DOT_GROUPING:
+        return text.replace(",", "\u00a0").replace(".", ",")
+    if language in SPACE_GROUPING:
+        return text.replace(",", "\u202f").replace(".", ",")
+    return text
+
+
 def initialize_i18n(app: Flask) -> None:
     app.register_blueprint(locale_pages)
 
@@ -140,6 +153,7 @@ def initialize_i18n(app: Flask) -> None:
             "languages": LANGUAGES,
             "interface_catalog": catalog(language),
             "format_number": lambda value: format_number(value, language),
+            "decimal": lambda value, places=2: format_decimal(value, places, language),
         }
 
     @app.after_request
