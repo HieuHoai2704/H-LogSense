@@ -233,6 +233,9 @@ def fit_detector(kind, training, validation, seed, root, files):
     return model, threshold, artifact, reference
 
 
+FAMILIES = {"rule": "rule", "isolation_forest": "classical_ml", "lr": "supervised_ml"}
+
+
 def register_window_run(engine, dataset_id, job_key, kind, config, revision, files):
     """Create the detector version and run for ``job_key``, or resume it if the input and settings match.
 
@@ -244,10 +247,7 @@ def register_window_run(engine, dataset_id, job_key, kind, config, revision, fil
             raise ValueError("Dataset changed during feature creation.")
         detector = session.scalar(select(Detector).where(Detector.detector_key == "host-window-" + kind))
         if detector is None:
-            detector = Detector(
-                detector_key="host-window-" + kind,
-                family="classical_ml" if kind == "isolation_forest" else "rule",
-            )
+            detector = Detector(detector_key="host-window-" + kind, family=FAMILIES.get(kind, "rule"))
             session.add(detector)
             session.flush()
         run = session.scalar(
@@ -266,7 +266,9 @@ def register_window_run(engine, dataset_id, job_key, kind, config, revision, fil
                     detector_id=detector.id,
                     version=version_key,
                     configuration=config,
-                    feature_schema={"names": FEATURE_NAMES, "version": "1", "label_free": True},
+                    feature_schema=config.get(
+                        "feature_schema", {"names": FEATURE_NAMES, "version": "1", "label_free": True}
+                    ),
                     score_direction=config["score_direction"],
                 )
                 session.add(version)
@@ -303,6 +305,10 @@ def _run_windows(engine, dataset_id, job_key, configuration, files):
         from app.services.window_deployment import run_study
 
         return run_study(engine, dataset_id, job_key, configuration)
+    if configuration.get("detector") == "lr":
+        from app.services.window_model import run_window_lr
+
+        return run_window_lr(engine, dataset_id, job_key, configuration)
     kind = configuration.get("detector", "rule")
     seconds = int(configuration.get("window_seconds", 300))
     seed = int(configuration.get("seed", 42))
@@ -369,10 +375,13 @@ def _run_windows(engine, dataset_id, job_key, configuration, files):
     return {"run_id": run_id, "state": "completed", "split_counts": counts}
 
 
-def persist_in_batches(engine, dataset_id, revision, maximum, run_id, records, scoring, feature_names=None):
+def persist_in_batches(
+    engine, dataset_id, revision, maximum, run_id, records, scoring, feature_names=None, **options
+):
     """Persist predictions for ``records`` in batches of PREDICTION_BATCH (each batch is one transaction).
 
-    ``scoring`` is (model, threshold, reference, window seconds)."""
+    ``scoring`` is (model, threshold, reference, window seconds). ``options`` go to persist_predictions
+    (a frozen model passes ``direction`` and ``priority`` and puts each record's own ``score`` in it)."""
     model, threshold, reference, seconds = scoring
     batch = []
     for record in records:
@@ -390,6 +399,7 @@ def persist_in_batches(engine, dataset_id, revision, maximum, run_id, records, s
                 reference,
                 seconds,
                 feature_names=feature_names,
+                **options,
             )
             batch = []
     if batch:
@@ -405,6 +415,7 @@ def persist_in_batches(engine, dataset_id, revision, maximum, run_id, records, s
             reference,
             seconds,
             feature_names=feature_names,
+            **options,
         )
 
 
@@ -420,28 +431,49 @@ def persist_predictions(
     reference,
     seconds,
     feature_names=None,
+    direction=None,
+    priority=None,
 ):
     feature_names = FEATURE_NAMES if feature_names is None else feature_names
-    matrix = np.asarray([r["features"] for r in rows])
-    scores = np.expm1(matrix[:, 0]) if model is None else model.score_samples(matrix)
+    if rows and "score" in rows[0]:  # scored beforehand by a frozen model
+        scores = [r["score"] for r in rows]
+    else:
+        matrix = np.asarray([r["features"] for r in rows])
+        scores = np.expm1(matrix[:, 0]) if model is None else model.score_samples(matrix)
+    # The rule and frozen classifiers flag high scores; Isolation Forest flags low ones.
+    direction = direction or ("higher" if model is None else "lower")
     with Session(engine) as session, session.begin():
         dataset = session.scalar(select(Dataset).where(Dataset.id == dataset_id).with_for_update())
         if dataset.input_revision != revision or dataset.state == "archived":
             raise ValueError("Input revision changed.")
         run = session.get(DetectorRun, run_id)
-        for row, score in zip(rows, scores, strict=True):
-            if not math.isfinite(score):
-                raise ValueError("Nonfinite score.")
-            key = (
-                f"hw1:{seconds}:{revision}:{row['bucket']}:"
-                + hashlib.sha256(row["host"].encode()).hexdigest()[:32]
-            )
-            unit = session.scalar(
+        # One lookup for the whole batch: a per-row query made a large run spend its time waiting.
+        keys = [
+            f"hw1:{seconds}:{revision}:{row['bucket']}:"
+            + hashlib.sha256(row["host"].encode()).hexdigest()[:32]
+            for row in rows
+        ]
+        known = {
+            unit.unit_key: unit
+            for unit in session.scalars(
                 select(DetectionUnit).where(
-                    DetectionUnit.dataset_id == dataset_id,
-                    DetectionUnit.unit_key == key,
+                    DetectionUnit.dataset_id == dataset_id, DetectionUnit.unit_key.in_(set(keys))
                 )
             )
+        }
+        scored = set(
+            session.scalars(
+                select(DetectionPrediction.unit_id).where(
+                    DetectionPrediction.dataset_id == dataset_id,
+                    DetectionPrediction.run_id == run_id,
+                    DetectionPrediction.unit_id.in_({u.id for u in known.values()}),
+                )
+            )
+        )
+        for row, score, key in zip(rows, scores, keys, strict=True):
+            if not math.isfinite(score):
+                raise ValueError("Nonfinite score.")
+            unit = known.get(key)
             if unit is None:
                 start = EPOCH + timedelta(seconds=row["bucket"] * seconds)
                 unit = DetectionUnit(
@@ -464,16 +496,11 @@ def persist_predictions(
                 session.add_all(
                     [UnitEvent(dataset_id=dataset_id, unit_id=unit.id, event_id=i) for i in row["sample_ids"]]
                 )
-            existing = session.scalar(
-                select(DetectionPrediction.id).where(
-                    DetectionPrediction.dataset_id == dataset_id,
-                    DetectionPrediction.run_id == run_id,
-                    DetectionPrediction.unit_id == unit.id,
-                )
-            )
-            if existing is not None:
+                known[key] = unit
+            elif unit.id in scored:  # this run already stored this window (an idempotent retry)
                 continue
-            flagged = bool(score > threshold if model is None else score < threshold)
+            scored.add(unit.id)
+            flagged = bool(score > threshold if direction == "higher" else score < threshold)
             session.add(
                 DetectionPrediction(
                     dataset_id=dataset_id,
@@ -491,18 +518,19 @@ def persist_predictions(
                         run_id=run_id,
                         unit_id=unit.id,
                         anchor_time=unit.start_time,
-                        priority="High" if model is None else "Medium",
+                        priority=priority or ("High" if model is None else "Medium"),
                         score=float(score),
                         evidence={
                             "observed_event_count": row["count"],
                             "reference": reference,
                             "threshold": threshold,
-                            "comparison": ">" if model is None else "<",
+                            "comparison": ">" if direction == "higher" else "<",
                             "feature_names": feature_names,
                             "feature_values": row["features"],
                             "explanation": "Configured count threshold exceeded"
                             if model is None
                             else "Explanation unavailable",
+                            **row.get("evidence", {}),
                         },
                     )
                 )

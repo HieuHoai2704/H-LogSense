@@ -80,11 +80,17 @@ def submit():
         # Type checks first: a JSON list or object is unhashable and must be a 400, not a 500.
         if (
             not isinstance(detector, str)
-            or detector not in {"rule", "isolation_forest"}
+            or detector not in {"rule", "isolation_forest", "lr"}
             or type(window) is not int
             or window not in {60, 300, 900, 3600}
+            or (detector == "lr" and (window != 300 or config.get("start_time")))
         ):
             raise QueryError("Unsupported detector/window.")
+        if detector == "lr":
+            from app.services.window_model import model_status
+
+            if model_status() is None:
+                raise QueryError("Train the Window LR model first: python -m scripts.ml.train_window_model")
         if type(config.get("seed", 42)) is not int or not 0 <= config.get("seed", 42) <= 2**31 - 1:
             raise QueryError("Invalid seed.")
         if bool(config.get("start_time")) != bool(config.get("end_time")):

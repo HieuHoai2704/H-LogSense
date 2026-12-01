@@ -85,9 +85,11 @@
         : t("{0} · scores closed windows after {1} · selected data is earlier/empty; this profile is unavailable.", validatedModel.name, validatedModel.inference_start_utc)) : t("Validated model artifact unavailable. Existing baseline jobs remain available.");
       for (const element of document.getElementById("alert-rule-form").elements)
         element.disabled = !["staff", "admin"].includes(role);
-      status.textContent =
-        t("Alert page ready · explicit dataset permission · cooldown decisions are retained.");
+      // A routine "loaded" message stays for screen readers only; errors and job messages show.
+      status.textContent = t("Alerts loaded.");
+      status.classList.add("sr-only");
     } catch (error) {
+      status.classList.remove("sr-only");
       status.textContent = error.message;
     }
   }
@@ -107,6 +109,7 @@
         2,
       );
     } catch (e) {
+      status.classList.remove("sr-only");
       status.textContent = e.message;
     }
   }
@@ -160,16 +163,19 @@
         configuration: model ? { detector, model_id: model.id } : { detector, window_seconds: 300, seed: 42 },
       });
       job = response.job_id;
+      status.classList.remove("sr-only");
       document.getElementById("check-analysis-job").disabled = false;
       status.textContent =
         t("Job {0} queued. Run the separate local worker to process it.", job);
     } catch (e) {
+      status.classList.remove("sr-only");
       status.textContent = e.message;
     }
   }
   document.getElementById("refresh-alerts").onclick = () => refresh();
   document.getElementById("more-alerts").onclick = () => refresh(true);
   document.getElementById("run-window-rule").onclick = () => queue("rule");
+  document.getElementById("run-window-lr").onclick = () => queue("lr");
   document.getElementById("run-window-if").onclick = () =>
     queue("isolation_forest");
   document.getElementById("run-validated-if").onclick = () => {
@@ -181,9 +187,11 @@
   document.getElementById("check-analysis-job").onclick = async () => {
     try {
       const data = await request("/api/v1/detection/jobs/" + job);
+      status.classList.remove("sr-only");
       status.textContent =
-        tn(data.processed_count, "Job {0} · {1} · {2} unit · {3}", "Job {0} · {1} · {2} units · {3}", job, data.state, data.processed_count, JSON.stringify(data.result));
+        tn(data.processed_count, "Job {0}: {1}, {2} window processed.", "Job {0}: {1}, {2} windows processed.", job, t(data.state), data.processed_count);
     } catch (e) {
+      status.classList.remove("sr-only");
       status.textContent = e.message;
     }
   };
@@ -200,6 +208,7 @@
       status.textContent =
         t("Created rule {0}. New completed analysis jobs apply it.", data.rule_id);
     } catch (error) {
+      status.classList.remove("sr-only");
       status.textContent = error.message;
     }
   };
@@ -214,6 +223,7 @@
       await selectAlert(selected);
       await refresh();
     } catch (error) {
+      status.classList.remove("sr-only");
       status.textContent = error.message;
     }
   };

@@ -92,7 +92,7 @@ class InvestigationState(_InvestigationScope, total=False):
     runs_pinned: Literal["1"]
 
 
-DetectorKind = Literal["rule", "isolation_forest"]
+DetectorKind = Literal["rule", "isolation_forest", "lr"]
 
 
 class JobConfiguration(TypedDict, total=False):
