@@ -56,6 +56,9 @@ class OverviewMySQLTests(unittest.TestCase):
         # The fixture repeats one raw line, so the duplicate check fails too.
         self.assertIn("quality", kinds)
         self.assertEqual(sum(bar["total"] for bar in report["volume"]), 4)
+        # The incident counts come from the investigation itself, so both pages always agree. Without a
+        # completed detector run there is nothing to group and both counts are zero.
+        self.assertEqual(report["incidents"], {"total": 0, "open": 0})
         self.assertEqual(self.client.get(f"/api/v1/overview?dataset_id={self.other_id}").status_code, 403)
 
         from test_analysis_menu import menu

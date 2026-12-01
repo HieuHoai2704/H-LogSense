@@ -64,7 +64,26 @@ def json_report(build: Callable[[Any, int], dict[str, Any]]) -> ResponseReturnVa
 def overview_report(session: Any, dataset_id: int) -> dict[str, Any]:
     from app.services.overview import overview_report as build
 
-    return build(session, dataset_id)
+    report = build(session, dataset_id)
+    report["incidents"] = incident_summary(dataset_id)
+    return report
+
+
+def incident_summary(dataset_id: int) -> dict[str, int] | None:
+    """The incident counts the investigation page shows for this dataset's full range, so both pages
+    give the same numbers. None when the investigation cannot be built (no completed runs yet)."""
+    from werkzeug.datastructures import MultiDict
+
+    from app.api.sources import source_for
+    from app.services.investigation import QueryError
+
+    try:
+        listing = source_for({"source": f"db-{dataset_id}"}).view(MultiDict({"source": f"db-{dataset_id}"}))[
+            "incidents"
+        ]
+    except (QueryError, KeyError, ValueError):
+        return None
+    return {"total": listing["total"], "open": listing["open"]}
 
 
 def quality_report(session: Any, dataset_id: int) -> dict[str, Any]:

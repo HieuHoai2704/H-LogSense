@@ -669,3 +669,108 @@ class PlatformMySQLTests(unittest.TestCase):
                 for marker in markers:
                     self.assertNotIn(marker, body)
                 self.assertNotIn("analysis-menu", body)
+
+    def test_25_window_lr_scores_every_window_and_explains_flags(self):
+        from pathlib import Path
+        import tempfile
+
+        from test_window_model import tiny_bundle
+
+        from app.services import window_model
+        from app.services.incidents import explain
+
+        ingest_bgl(self.engine, self.dataset_id, self.window_source())
+        with tempfile.TemporaryDirectory() as directory:
+            root = tiny_bundle(Path(directory) / "window-lr")
+            with patch.object(window_model, "MODEL_DIR", root):
+                first = run_windows(self.engine, self.dataset_id, "test-window-lr", {"detector": "lr"})
+                again = run_windows(self.engine, self.dataset_id, "test-window-lr", {"detector": "lr"})
+        self.assertEqual(first["run_id"], again["run_id"])
+        with self.session.begin():
+            run = self.session.get(DetectorRun, first["run_id"])
+            self.assertEqual(run.state, "completed")
+            predictions = self.session.scalar(
+                select(func.count())
+                .select_from(DetectionPrediction)
+                .where(DetectionPrediction.run_id == run.id)
+            )
+            self.assertEqual(predictions, 96)  # every observed window, not a held-back split
+            report = self.session.scalar(select(EvaluationReport).where(EvaluationReport.run_id == run.id))
+            self.assertIn("all observed windows", report.metrics["scope"])
+            flagged = self.session.scalars(select(AnomalyOutput).where(AnomalyOutput.run_id == run.id)).all()
+            self.assertTrue(flagged)
+            evidence = flagged[0].evidence
+            self.assertEqual(evidence["model"], "window-lr")
+            self.assertEqual(evidence["comparison"], ">")
+            lines = explain(dict(evidence=evidence, host="host-a", score=flagged[0].score, detector="lr"))
+            self.assertIn("Window LR", lines[0][0])
+
+    def test_26_window_lr_job_needs_a_trained_model(self):
+        from pathlib import Path
+        import tempfile
+
+        from app.services import window_model
+
+        self.login("admin")
+        headers = self.headers()
+        body = {"dataset_id": self.dataset_id, "idempotency_key": "lr-1", "configuration": {"detector": "lr"}}
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(window_model, "MODEL_DIR", Path(directory)),
+        ):
+            refused = self.client.post("/api/v1/detection/jobs", json=body, headers=headers)
+        self.assertEqual(refused.status_code, 400)
+        self.assertIn("train_window_model", refused.get_data(as_text=True))
+        wrong = dict(body, configuration={"detector": "lr", "window_seconds": 60})
+        self.assertEqual(
+            self.client.post("/api/v1/detection/jobs", json=wrong, headers=headers).status_code, 400
+        )
+
+    def test_27_incident_triage_sets_status_owner_and_notes(self):
+        from app.domain import AnomalyNote, AnomalyTriage
+
+        ingest_bgl(self.engine, self.dataset_id, self.window_source())
+        run = run_windows(self.engine, self.dataset_id, "test-triage-rule", {"detector": "rule"})
+        user_id = self.login("staff")
+        headers = self.headers()
+        with self.session.begin():
+            ids = list(
+                self.session.scalars(select(AnomalyOutput.id).where(AnomalyOutput.run_id == run["run_id"]))
+            )
+        self.assertTrue(ids)
+        body = {
+            "dataset_id": self.dataset_id,
+            "anomaly_ids": ids,
+            "assign": "me",
+            "note": "Checking node R02",
+        }
+        saved = self.client.post("/api/v1/incidents/triage", json=body, headers=headers)
+        self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
+        with self.session.begin():
+            rows = self.session.scalars(select(AnomalyTriage).where(AnomalyTriage.anomaly_id.in_(ids))).all()
+            self.assertEqual({r.status for r in rows}, {"open"})  # taking an incident starts work on it
+            self.assertEqual({r.assignee_id for r in rows}, {user_id})
+            self.assertEqual(self.session.scalar(select(func.count()).select_from(AnomalyNote)), 1)
+        url = f"/api/v1/investigation?source=db-{self.dataset_id}&range=full&incident_status=open"
+        page = self.client.get(url).json
+        self.assertGreater(page["incident_count"], 0)
+        self.assertIn("Checking node R02", page["html"])
+        resolved = dict(body, status="resolved", assign="nobody")
+        del resolved["note"]
+        self.assertEqual(
+            self.client.post("/api/v1/incidents/triage", json=resolved, headers=headers).status_code, 200
+        )
+        self.assertIn("status-resolved", self.client.get(url.replace("open", "resolved")).json["html"])
+        # Validation, scope and CSRF.
+        for bad in (
+            dict(body, status="closed"),
+            dict(body, assign="someone"),
+            dict(body, note="x" * 1001),
+            dict(body, anomaly_ids=[]),
+            dict(body, anomaly_ids=ids + [10**12]),
+            dict(body, extra=1),
+        ):
+            self.assertEqual(
+                self.client.post("/api/v1/incidents/triage", json=bad, headers=headers).status_code, 400
+            )
+        self.assertEqual(self.client.post("/api/v1/incidents/triage", json=body).status_code, 403)

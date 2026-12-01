@@ -3,6 +3,7 @@
     python -m scripts.run.demo             # start (first run: create, migrate, seed) and open the browser
     python -m scripts.run.demo accounts    # print the demo accounts again
     python -m scripts.run.demo stop        # stop the MySQL container (data is kept)
+    python -m scripts.run.demo reset-password staff   # forgot a changed demo password: set a new one
 
 The first run creates a Docker container ``hlogsen-demo-mysql`` (MySQL 8.4, 127.0.0.1:3308 only) with a
 named volume, generates every password, and keeps them owner-only in ``.local/demo/``. It then applies the
@@ -265,6 +266,39 @@ def write_accounts(state):
     write_private(STATE / "accounts.txt", "\n".join(lines) + "\n")
 
 
+def reset_password(state, username):
+    """Give a demo account a new random password (after it was changed and forgotten) and print it.
+
+    The account's sessions end (auth_version changes); accounts.txt and the demo state follow."""
+    if not state or not state.get("accounts"):
+        raise SystemExit("No demo environment yet. Run: python -m scripts.run.demo")
+    if username not in {name for name, _, _ in ACCOUNTS}:
+        raise SystemExit("Usage: python -m scripts.run.demo reset-password admin|staff")
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    from werkzeug.security import generate_password_hash
+
+    start_mysql(state)
+    os.environ["DATABASE_URL"] = url(state)
+    from app import create_app
+    from app.domain import User
+    from app.extensions import db
+
+    password = "Demo-" + secrets.token_urlsafe(9)
+    app = create_app({"SECRET_KEY": secrets.token_hex(32)})
+    with app.app_context(), Session(db.engine) as session, session.begin():
+        user = session.scalar(select(User).where(User.username == username))
+        if user is None:
+            raise SystemExit(f"The demo account {username} does not exist.")
+        user.password_hash = generate_password_hash(password)
+        user.auth_version += 1
+    state["accounts"][username] = password
+    save_state(state)
+    write_accounts(state)
+    say(f"new password for {username} (also in {STATE / 'accounts.txt'}):")
+    print(f"\n  {username}  {password}\n")
+
+
 def show_accounts(state):
     print()
     print("  Role      Username  Password              Portal")
@@ -279,7 +313,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("command", nargs="?", default="start", choices=["start", "accounts", "stop"])
+    parser.add_argument(
+        "command", nargs="?", default="start", choices=["start", "accounts", "stop", "reset-password"]
+    )
+    parser.add_argument("username", nargs="?", help="For reset-password: admin or staff.")
     parser.add_argument("--browser", action="store_true", help=argparse.SUPPRESS)  # always the browser now
     parser.add_argument("--no-open", action="store_true", help="Prepare everything but do not open the app.")
     args = parser.parse_args(argv)
@@ -291,6 +328,9 @@ def main(argv=None):
         show_accounts(state)
         return
     ensure_docker()
+    if args.command == "reset-password":
+        reset_password(state, args.username)
+        return
     if args.command == "stop":
         if container_state():
             docker("stop", CONTAINER)
@@ -309,6 +349,7 @@ def main(argv=None):
     migrate(state)
     if not state.get("seeded"):
         seed(state)
+    extend(state)
     show_accounts(state)
     if args.no_open:
         say(f"ready. Open the app with DATABASE_URL from {STATE / 'demo.json'}.")
@@ -316,6 +357,108 @@ def main(argv=None):
     environment = {**os.environ, "DATABASE_URL": url(state)}
     environment.pop("FLASK_SECRET_KEY", None)  # a new secret per launch: closing the app signs out
     raise SystemExit(launch(environment))
+
+
+HOLDOUT = ("2005-09-01", "2005-09-11")  # ten days the Window LR model never saw (its test month)
+HOLDOUT_KEY = "bgl-holdout-2005-09"
+
+
+def holdout_archive(archive, path):
+    """Write the September 2005 lines of the BGL archive into a small zip with the same member name."""
+    from datetime import datetime, timezone
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    start, end = (int(datetime.fromisoformat(d).replace(tzinfo=timezone.utc).timestamp()) for d in HOLDOUT)
+    with (
+        ZipFile(archive) as source,
+        source.open("BGL.log") as stream,
+        ZipFile(path, "w", ZIP_DEFLATED) as out,
+    ):
+        with out.open("BGL.log", "w") as target:
+            for line in stream:
+                fields = line.split(None, 2)
+                stamp = int(fields[1]) if len(fields) > 1 and fields[1].isdigit() else None
+                if stamp is None or stamp < start:
+                    continue
+                if stamp >= end:
+                    break
+                target.write(line)
+
+
+def extend(state):
+    """Additions made after the first seed, each done once: the Window LR model (trained from BGL.zip),
+    a September 2005 holdout dataset it never saw, and Window LR runs on both demo datasets."""
+    archive = REPO_ROOT / "data" / "raw" / "BGL.zip"
+    if state.get("extended") == 1 or not archive.is_file():
+        return
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    os.environ["DATABASE_URL"] = url(state)
+    from app import create_app
+    from app.domain import User, UserDataset
+    from app.extensions import db
+    from app.models import Dataset, DataSource, Detector, DetectorRun
+    from app.services.bgl_ingestion import ingest_bgl
+    from app.services.window_detection import run_windows
+    from app.services.window_model import model_status
+
+    if model_status() is None:
+        say("training the Window LR model from BGL.zip (about three minutes, once)")
+        subprocess.run([sys.executable, "-m", "scripts.ml.train_window_model"], cwd=REPO_ROOT, check=True)
+    app = create_app({"SECRET_KEY": secrets.token_hex(32), "LOGIN_REQUIRED": True})
+    with app.app_context():
+        engine = db.engine
+        with Session(engine) as session, session.begin():
+            source = session.scalar(select(DataSource).where(DataSource.source_key == "loghub-bgl"))
+            holdout = session.scalar(select(Dataset).where(Dataset.dataset_key == HOLDOUT_KEY))
+            if holdout is None:
+                holdout = Dataset(
+                    source_id=source.id, dataset_key=HOLDOUT_KEY, name="BGL holdout 09/2005", data_mode="real"
+                )
+                session.add(holdout)
+                session.flush()
+            for user in session.scalars(select(User).where(User.username.in_([a[0] for a in ACCOUNTS]))):
+                if not session.scalar(
+                    select(UserDataset.id).where(
+                        UserDataset.user_id == user.id, UserDataset.dataset_id == holdout.id
+                    )
+                ):
+                    session.add(UserDataset(user_id=user.id, dataset_id=holdout.id))
+            holdout_id, holdout_state = holdout.id, holdout.state
+            demo_id = session.scalar(select(Dataset.id).where(Dataset.dataset_key == "bgl-demo"))
+        if holdout_state not in ("partial", "imported"):
+            slice_path = STATE / "bgl-holdout-2005-09.zip"
+            say("importing ten days of September 2005 the model never saw (about a minute)")
+            holdout_archive(archive, slice_path)
+            ingest_bgl(engine, holdout_id, str(slice_path))
+            slice_path.unlink(missing_ok=True)
+            for kind in ("rule", "isolation_forest"):
+                say(f"running the {kind.replace('_', ' ')} window detector on the holdout")
+                run_windows(
+                    engine,
+                    holdout_id,
+                    "demo-holdout-" + kind,
+                    {"detector": kind, "window_seconds": 300, "seed": 42},
+                )
+        for dataset_id in (demo_id, holdout_id):
+            if dataset_id is None:
+                continue
+            with Session(engine) as session:
+                done = session.scalar(
+                    select(DetectorRun.id)
+                    .join(Detector, Detector.id == DetectorRun.detector_id)
+                    .where(
+                        DetectorRun.dataset_id == dataset_id,
+                        Detector.detector_key == "host-window-lr",
+                        DetectorRun.state == "completed",
+                    )
+                )
+            if done is None:
+                say(f"scoring every window of dataset {dataset_id} with the Window LR model (a minute)")
+                run_windows(engine, dataset_id, f"demo-window-lr-{dataset_id}", {"detector": "lr"})
+    state["extended"] = 1
+    save_state(state)
 
 
 # The two background workers the demo runs next to the app: queued detector runs and schedules, and
