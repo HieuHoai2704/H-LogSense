@@ -9,6 +9,7 @@ from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, Select, func, or_, select, text
+from sqlalchemy.orm import aliased
 from werkzeug.datastructures import MultiDict
 
 from app.contracts import (
@@ -18,6 +19,7 @@ from app.contracts import (
     dataset_source,
 )
 from app.extensions import db
+from app.i18n import format_number, translate
 from app.models import (
     AnomalyOutput as A,
     CoverageInterval,
@@ -237,7 +239,11 @@ def row_summary(row: Row[Any], state: InvestigationState) -> dict[str, Any]:
         message=redact(
             event.message[:1024]
             if event
-            else f"Observed host-window: {unit.definition.get('observed_event_count', 'unavailable')} events"
+            else translate(
+                "{0} events in a {1}-minute window",
+                format_number(unit.definition.get("observed_event_count", 0)),
+                round((unit.end_time - unit.start_time).total_seconds() / 60) if unit.end_time else 5,
+            )
         )
         if unit.definition or event
         else "Observed detection unit",
@@ -416,21 +422,119 @@ def lane_page(state: InvestigationState, lanes: dict[str, Record]) -> tuple[list
     return ordered[(row_page - 1) * LANES_PER_PAGE : row_page * LANES_PER_PAGE], row_count, row_page
 
 
+def grouping_quality(dataset_id: int, records: list[Record], grouped: list[Record]) -> Record | None:
+    """How well incidents match the original Loghub labels: how many contain a real alert, and how
+    pure they are (anomalies sharing their incident's majority label). None without trusted labels.
+
+    An anomaly counts as real when its own 5-minute host window holds at least one labelled event,
+    the same window definition the detectors and ``evaluate_windows`` use."""
+    from app.models import GroundTruthLabel
+    from app.services.window_detection import TRUSTED_LABELS, second
+
+    if not records or not grouped:
+        return None
+    source, version = TRUSTED_LABELS
+    if not db.session.scalar(
+        select(GroundTruthLabel.id)
+        .where(
+            GroundTruthLabel.dataset_id == dataset_id,
+            GroundTruthLabel.source == source,
+            GroundTruthLabel.version == version,
+        )
+        .limit(1)
+    ):
+        return None  # no trusted labels in this dataset: nothing to compare with
+    seconds = 300
+    micros = func.timestampdiff(text("MICROSECOND"), datetime(1970, 1, 1), E.timestamp)
+    divisor = seconds * 1000000
+    bucket = micros.op("DIV", precedence=100)(divisor)
+    hosts = sorted({r["host"] for r in records if r["host"]})
+    lowest, highest = min(r["start"] for r in records), max(r["end"] for r in records)
+    flagged: set[tuple[str, int]] = set()
+    for first in range(0, len(hosts), 500):
+        for host, slot in db.session.execute(
+            select(E.host, bucket)
+            .join(
+                GroundTruthLabel,
+                (GroundTruthLabel.dataset_id == E.dataset_id) & (GroundTruthLabel.event_id == E.id),
+            )
+            .where(
+                E.dataset_id == dataset_id,
+                E.host.in_(hosts[first : first + 500]),
+                E.timestamp >= lowest - timedelta(seconds=seconds),
+                E.timestamp <= highest + timedelta(seconds=seconds),
+                GroundTruthLabel.source == source,
+                GroundTruthLabel.version == version,
+                GroundTruthLabel.label != "-",
+            )
+            .group_by(E.host, bucket)
+        ):
+            flagged.add((host, int(slot)))
+    truth = {r["id"]: (r["host"], second(r["start"]) // seconds) in flagged for r in records}
+    true_incidents = pure = 0
+    for incident in grouped:
+        labels = [truth[i] for i in incident["member_ids"]]
+        true_incidents += any(labels)
+        pure += max(labels.count(True), labels.count(False))
+    return dict(
+        incidents=len(grouped),
+        true_incidents=true_incidents,
+        anomalies=len(records),
+        true_anomalies=sum(truth.values()),
+        purity=pure / len(records),
+        per_incident=len(records) / len(grouped),
+    )
+
+
+def window_model_results(dataset_id: int) -> Record | None:
+    """Held-out results and the content ablation of the trained Window LR model, from its manifest.
+
+    ``in_training`` warns that this dataset overlaps the months the model learned from, so the run's own
+    precision and recall on it are training scores, not an evaluation."""
+    from app.services.window_model import VARIANTS, model_status
+
+    manifest = model_status()
+    if not manifest:
+        return None
+    first, last = db.session.execute(
+        select(func.min(E.timestamp), func.max(E.timestamp)).where(E.dataset_id == dataset_id)
+    ).one()
+    trained = manifest["ranges"]["train"]
+    overlap = False
+    if first is not None:
+        start = datetime.fromisoformat(trained[0]).replace(tzinfo=timezone.utc)
+        end = datetime.fromisoformat(trained[1]).replace(tzinfo=timezone.utc)
+        overlap = first.replace(tzinfo=timezone.utc) < end and last.replace(tzinfo=timezone.utc) >= start
+    return dict(
+        trained_at=manifest.get("trained_at_utc", ""),
+        trained_on=trained,
+        in_training=overlap,
+        variants=VARIANTS,
+        results={phase: manifest["results"][phase] for phase in ("test", "later_test")},
+        windows={phase: manifest["sources"][phase]["windows"] for phase in ("test", "later_test")},
+    )
+
+
 def evaluation_rows(dataset_id: int, run_ids: list[str]) -> list[Record]:
     """Stored evaluations of the selected runs; user-supplied labels are a separate, unverified row."""
     from app.domain import EvaluationReport
 
     rows: list[Record] = []
-    for r in db.session.scalars(
-        select(EvaluationReport).where(
+    for r, detector in db.session.execute(
+        select(EvaluationReport, D.detector_key)
+        .join(R, R.id == EvaluationReport.run_id)
+        .join(D, D.id == R.detector_id)
+        .where(
             EvaluationReport.dataset_id == dataset_id, EvaluationReport.run_id.in_([int(i) for i in run_ids])
         )
+        .order_by(D.detector_key)
     ):
-        rows.append({"run_id": r.run_id, "metrics": r.metrics})
+        rows.append({"run_id": r.run_id, "detector": detector, "metrics": r.metrics})
         if isinstance(r.metrics.get("supplied_labels"), dict):
             rows.append(
                 {
-                    "run_id": f"{r.run_id} · supplied labels (unverified)",
+                    "run_id": r.run_id,
+                    "detector": f"{detector} · supplied labels (unverified)",
                     "metrics": r.metrics["supplied_labels"],
                 }
             )
@@ -475,6 +579,7 @@ def incident_records(state: InvestigationState) -> tuple[list[Record], bool]:
             )
         ):
             statuses[anomaly_id].append(status)
+    triage, notes = triage_states(dataset_id, ids)
     records = []
     for (
         anomaly_id,
@@ -506,6 +611,9 @@ def incident_records(state: InvestigationState) -> tuple[list[Record], bool]:
                 score=score,
                 evidence=redact(evidence) if isinstance(evidence, dict) else {},
                 statuses=statuses[anomaly_id],
+                anomaly_id=anomaly_id,
+                triage=triage.get(anomaly_id),
+                notes=notes.get(anomaly_id, []),
                 message=redact(message[:1024]) if message else "",
                 run_id=run_id,
                 unit_id=unit_id,
@@ -514,6 +622,33 @@ def incident_records(state: InvestigationState) -> tuple[list[Record], bool]:
             )
         )
     return records, truncated
+
+
+def triage_states(dataset_id: int, ids: list[int]) -> tuple[dict[int, Record], dict[int, list[Record]]]:
+    """Triage rows and notes of these anomalies, with the user names of assignees and authors."""
+    from app.domain import AnomalyNote, AnomalyTriage, User
+
+    triage: dict[int, Record] = {}
+    notes: dict[int, list[Record]] = defaultdict(list)
+    assignee = aliased(User)
+    for first in range(0, len(ids), 1000):
+        chunk = ids[first : first + 1000]
+        for anomaly_id, status, name, updated in db.session.execute(
+            select(
+                AnomalyTriage.anomaly_id, AnomalyTriage.status, assignee.username, AnomalyTriage.updated_at
+            )
+            .outerjoin(assignee, assignee.id == AnomalyTriage.assignee_id)
+            .where(AnomalyTriage.dataset_id == dataset_id, AnomalyTriage.anomaly_id.in_(chunk))
+        ):
+            triage[anomaly_id] = dict(status=status, assignee=name, updated_at=updated)
+        for anomaly_id, body, author, created in db.session.execute(
+            select(AnomalyNote.anomaly_id, AnomalyNote.body, User.username, AnomalyNote.created_at)
+            .outerjoin(User, User.id == AnomalyNote.author_id)
+            .where(AnomalyNote.dataset_id == dataset_id, AnomalyNote.anomaly_id.in_(chunk))
+            .order_by(AnomalyNote.created_at, AnomalyNote.id)
+        ):
+            notes[anomaly_id].append(dict(body=body, author=author or "—", created_at=created))
+    return triage, notes
 
 
 def clock(moment: datetime, zone: str) -> str:
@@ -607,7 +742,8 @@ def build(state: InvestigationState) -> dict[str, Any]:
     }
     zone = state["timezone"]
     records, truncated = incident_records(state)
-    listing = incidents.summarize(incidents.group(records), state["incident_status"])
+    grouped = incidents.group(records)
+    listing = incidents.summarize(grouped, state["incident_status"])
     incidents.decorate(listing["shown"], start, end, state["timezone"])
     enrich(listing["shown"], state)
     affected = db.session.scalar(base(state).with_only_columns(func.count(func.distinct(HOST)))) or 0
@@ -625,6 +761,8 @@ def build(state: InvestigationState) -> dict[str, Any]:
         mode="database",
         is_database=True,
         evaluations=evaluation_rows(dataset.id, state["run_id"]),
+        grouping=grouping_quality(dataset.id, records, grouped),
+        window_model=window_model_results(dataset.id),
         dataset_mode=dataset.data_mode,
         scope_count=sum(c["count"] for c in overall),
         result_count=result_count,

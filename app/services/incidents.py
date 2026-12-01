@@ -113,6 +113,10 @@ def finish(incident: Record) -> Record:
     detectors = Counter(r["detector"] for r in records)
     statuses = [s for r in records for s in r["statuses"]]
     severity = max(records, key=lambda r: rank(r["severity"]))["severity"]
+    # A person's triage outranks the alert-derived status: the latest update across the incident wins.
+    triaged = [r["triage"] for r in records if r.get("triage")]
+    latest = max(triaged, key=lambda t: t["updated_at"]) if triaged else None
+    notes = sorted((n for r in records for n in r.get("notes", [])), key=lambda n: n["created_at"])
     return dict(
         id="INC-" + first["id"],
         start=incident["start"],
@@ -120,7 +124,11 @@ def finish(incident: Record) -> Record:
         severity=severity,
         rank=rank(severity),
         symbol=SYMBOLS.get(rank(severity), "·"),
-        status=status_of(statuses),
+        status=latest["status"] if latest else status_of(statuses),
+        assignee=latest["assignee"] if latest else None,
+        notes=notes,
+        anomaly_ids=[r["anomaly_id"] for r in records if r.get("anomaly_id")],
+        member_ids=[r["id"] for r in records],
         count=len(records),
         hosts=incident["hosts"].most_common(),
         services=incident["services"].most_common(),
@@ -142,6 +150,8 @@ def where(hosts: Counter[str]) -> Message:
 def title(record: Record, hosts: Counter[str]) -> Message:
     evidence = record["evidence"]
     place = where(hosts)
+    if evidence.get("model") == "window-lr":
+        return ("Unusual log content on {0}", (place,))
     if "observed_event_count" in evidence and evidence.get("comparison") == ">":
         return ("Event surge on {0}", (place,))
     if "observed_event_count" in evidence:
@@ -150,9 +160,12 @@ def title(record: Record, hosts: Counter[str]) -> Message:
 
 
 def number(value: object) -> str:
+    """A number in the interface language: 13.576 and 10,01 in Vietnamese, 13,576 and 10.01 in English."""
+    from app.i18n import format_decimal, format_number
+
     if isinstance(value, bool) or not isinstance(value, int | float):
         return str(value)
-    return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"
+    return format_number(int(value)) if float(value).is_integer() else format_decimal(value, 2)
 
 
 def explain(record: Record) -> list[Message]:
@@ -164,7 +177,22 @@ def explain(record: Record) -> list[Message]:
     minutes = record.get("window_minutes")
     host = record["host"] or "unknown host"
     lines: list[Message] = []
-    if observed is not None and evidence.get("comparison") == ">" and threshold is not None:
+    if evidence.get("model") == "window-lr" and threshold is not None:
+        lines.append(
+            (
+                "{0}: the Window LR model gives {1}% (score {2}, threshold {3}) for {4} events in the window.",
+                (
+                    host,
+                    number(round(100 * float(evidence.get("probability", 0)), 1)),
+                    number(record["score"]),
+                    number(threshold),
+                    number(observed or "?"),
+                ),
+            )
+        )
+        for text, count in evidence.get("top_templates", [])[:2]:
+            lines.append(("Strongest log pattern: “{0}” ×{1}.", (text, number(count))))
+    elif observed is not None and evidence.get("comparison") == ">" and threshold is not None:
         lines.append(
             (
                 "{0} logged {1} events in {2} minutes; the threshold is {3}.",
@@ -227,6 +255,8 @@ def decorate(items: list[Record], start: datetime, end: datetime, zone: str) -> 
         if upper <= lower:
             lower, upper = max(start, upper - timedelta(seconds=1)), upper
         incident["selection_start"], incident["selection_end"] = iso(lower), iso(upper)
+        for note in incident.get("notes", []):
+            note["time_label"] = note["created_at"].astimezone(local).strftime("%d/%m %H:%M")
         context = timedelta(minutes=5)
         incident["log_start"], incident["log_end"] = (
             iso(incident["start"] - context),

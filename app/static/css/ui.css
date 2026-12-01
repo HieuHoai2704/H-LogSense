@@ -496,3 +496,26 @@ form.card > .btn, .card > form > .btn, form.card > div > .btn { align-self: flex
 @media (prefers-reduced-motion: no-preference) {
   .analysis-shell details.panel summary::before { transition: transform .15s ease; }
 }
+
+/* Incident triage: status, owner and a note under the incident's actions; notes listed below. */
+.incident-triage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ui-line); }
+.incident-triage label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs); }
+.incident-triage select { height: var(--ui-control-h); padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--ui-control-bg); color: var(--text); }
+.incident-owner { color: var(--muted); }
+.incident-owner strong { color: var(--text); font-weight: 600; }
+.incident-note-field { display: block !important; flex-basis: 100%; }
+.incident-note-field textarea { width: 100%; min-height: 56px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--ui-control-bg); color: var(--text); font: inherit; resize: vertical; }
+.triage-status { color: var(--muted); font-size: var(--fs-sm); }
+.incident-notes { margin: 10px 0 0; padding: 0; list-style: none; }
+.incident-notes li { padding: 6px 0; border-top: 1px solid var(--ui-line); }
+.incident-notes time { margin-inline-start: 6px; color: var(--muted); font-size: var(--fs-sm); }
+.incident-notes p { margin: 2px 0 0; white-space: pre-wrap; }
+
+/* Evaluation panel: grouping quality, the dataset's runs and the Window LR ablation. */
+#evaluation-panel { padding-bottom: 12px; }
+.evaluation-heading { margin: 16px 12px 6px; font-size: var(--fs); font-weight: 600; }
+#evaluation-panel > :is(p, .table-scroll) { margin-inline: 12px; }
+.evaluation-lines { line-height: 1.7; }
+.evaluation-chosen td { font-weight: 600; }
+
+.evaluation-warning { margin: 12px 12px 0; padding: 8px 10px; border-inline-start: 3px solid var(--warn); border-radius: var(--radius); background: var(--ui-control-bg); font-size: var(--fs); }
