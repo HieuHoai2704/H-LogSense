@@ -1728,5 +1728,6 @@
   "{0} incidents": {
     "one": "{0} incidente",
     "other": "{0} incidenti"
-  }
+  },
+  "Run detectors": "Esegui i rilevatori"
 }

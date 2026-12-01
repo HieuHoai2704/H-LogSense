@@ -1734,5 +1734,6 @@
   "{0} incidents": {
     "one": "{0} incidente",
     "other": "{0} incidentes"
-  }
+  },
+  "Run detectors": "Ejecutar detectores"
 }

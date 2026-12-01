@@ -1683,5 +1683,6 @@
   "{0} needs attention": "要対応 {0} 件",
   "{0} on {1}": "{1} の {0}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}: Isolation Forest のスコア {1} がしきい値 {2} を下回っています(区間内のイベント {3} 件)。",
-  "{0} incidents": "インシデント {0} 件"
+  "{0} incidents": "インシデント {0} 件",
+  "Run detectors": "検出器を実行"
 }

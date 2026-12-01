@@ -284,7 +284,10 @@
 .analysis-shell .insight:last-child { border-bottom: 0; }
 .analysis-shell .insight strong { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs); white-space: nowrap; }
 .analysis-shell .insight strong::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
-.analysis-shell .insight p { margin: 0; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
+.analysis-shell .insight :is(p, .insight-text) { margin: 0; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
+.analysis-shell .insight-link { width: 100%; height: auto; min-height: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.analysis-shell .insight-link::after { content: "›"; color: var(--muted); font-size: 18px; line-height: 1; }
+.analysis-shell .insight-link:is(:hover, :focus-visible) { background: var(--ui-hover); }
 .analysis-shell .insight-actions :is(button, .button) { min-height: 26px; height: 26px; padding: 0 10px; font-size: var(--fs-sm); }
 .analysis-shell .insight-danger { --dot: var(--bad); }
 .analysis-shell .insight-warning { --dot: var(--warn); }

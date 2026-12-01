@@ -1683,5 +1683,6 @@
   "{0} needs attention": "{0} 个待处理",
   "{0} on {1}": "{1} 上的 {0}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}：Isolation Forest 得分 {1} 低于阈值 {2}（窗口内 {3} 个事件）。",
-  "{0} incidents": "{0} 个事件"
+  "{0} incidents": "{0} 个事件",
+  "Run detectors": "运行检测器"
 }

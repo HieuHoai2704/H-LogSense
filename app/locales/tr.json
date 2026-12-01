@@ -1683,5 +1683,6 @@
   "{0} needs attention": "{0} ilgi bekliyor",
   "{0} on {1}": "{1} üzerinde {0}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}: Isolation Forest puanı {1}, {2} eşiğinin altında (pencerede {3} olay).",
-  "{0} incidents": "{0} olay"
+  "{0} incidents": "{0} olay",
+  "Run detectors": "Dedektörleri çalıştır"
 }

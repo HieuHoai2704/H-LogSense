@@ -1707,5 +1707,6 @@
   "{0} needs attention": "{0} cần xử lý",
   "{0} on {1}": "{0} trên {1}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}: điểm Isolation Forest {1} thấp hơn ngưỡng {2} ({3} sự kiện trong cửa sổ).",
-  "{0} incidents": "{0} sự cố"
+  "{0} incidents": "{0} sự cố",
+  "Run detectors": "Chạy detector"
 }

@@ -102,6 +102,15 @@
   // ---- insights ----
 
   function insightCard(kind, title, body, actions) {
+    if (typeof actions === "function") {
+      // The whole row is the action, so a list of spikes has no column of identical buttons.
+      const button = element("button", null, "insight insight-" + kind + " insight-link");
+      button.type = "button";
+      button.title = t("Zoom in") + " · " + body;
+      button.append(element("strong", title), element("span", body, "insight-text"));
+      button.addEventListener("click", actions);
+      return button;
+    }
     const card = element("article", null, "insight insight-" + kind);
     card.append(element("strong", title), element("p", body));
     card.title = body;
@@ -122,8 +131,10 @@
 
   function zoomTo(start, end) {
     const form = logs().form;
-    form.elements.start_time.value = start.replace("Z", "");
-    form.elements.end_time.value = end.replace("Z", "");
+    // datetime-local takes at most milliseconds; the API sends microseconds.
+    const local = (value) => value.replace("Z", "").replace(/(\.\d{3})\d+$/, "$1");
+    form.elements.start_time.value = local(start);
+    form.elements.end_time.value = local(end);
     submit();
   }
 
@@ -140,7 +151,7 @@
         t("Error spike"),
         t("{0} error-level events between {1} and {2}; the usual level in this range is about {3} per interval.",
           number.format(spike.count), shortTime(spike.start), shortTime(spike.end), number.format(spike.baseline)),
-        [actionButton(t("Zoom in"), () => zoomTo(spike.start, spike.end))],
+        () => zoomTo(spike.start, spike.end),
       ));
     }
     for (const pattern of data.new_patterns) {

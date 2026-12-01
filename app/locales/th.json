@@ -1683,5 +1683,6 @@
   "{0} needs attention": "ต้องดำเนินการ {0}",
   "{0} on {1}": "{0} บน {1}",
   "{0}: Isolation Forest score {1} is below the threshold {2} ({3} events in the window).": "{0}: คะแนน Isolation Forest {1} ต่ำกว่าเกณฑ์ {2} ({3} เหตุการณ์ในช่วงเวลา)",
-  "{0} incidents": "{0} เหตุการณ์"
+  "{0} incidents": "{0} เหตุการณ์",
+  "Run detectors": "เรียกใช้ตัวตรวจจับ"
 }
