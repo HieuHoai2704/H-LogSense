@@ -89,7 +89,7 @@ Trên Windows thay `.venv/bin/python` bằng `.venv\Scripts\python`.
 
 ---
 
-## Slide 6 — Cài đặt, bước 3/3: tải dữ liệu BGL
+## Slide 6 — Cài đặt, bước 3/3: tải dữ liệu
 
 Khoảng 57 MB, tải từ Zenodo:
 
@@ -107,6 +107,13 @@ Phải ra đúng chuỗi này, khác là tệp hỏng, tải lại:
 
 ```
 d67fd82a711aea0157a9b83175892c6ee60e384a2ddf5bc51f39118453816da8
+```
+
+**Không bắt buộc**, nếu muốn thử chức năng "Phân tích thư mục": dựng 6 thư mục mẫu (tải thêm ~9 MB, tự
+kiểm tra mã MD5 từng kho):
+
+```bash
+.venv/bin/python -m scripts.run.demo_folders
 ```
 
 ---
