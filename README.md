@@ -30,6 +30,9 @@ log, read its loss curve, edit code and use a terminal in the same window.
 [Quality](#engineering-quality) ·
 [Documentation](#documentation)
 
+**Tiếng Việt:** [hướng dẫn sử dụng chi tiết](docs/HUONG_DAN_SU_DUNG_VI.md) ·
+[bàn giao: cài đặt từ A đến Z](docs/handoff/BAN_GIAO_VI.md)
+
 </div>
 
 <br>
@@ -129,14 +132,14 @@ All screenshots show the current build with the demo data (the first 60,000 line
 | ![Overview page](docs/screenshots/overview.png) | ![Log Explorer with insights, log volume, facets and parsed logs](docs/screenshots/log-explorer.png) |
 | Key numbers, what needs attention, hourly volume and the data flow. | Search, insights, volume by level, facets and one-line log rows. |
 | **Anomaly investigation** | **Evidence** |
-| ![Anomaly timeline per detector](docs/screenshots/investigation.png) | ![Evidence drawer with the raw log of an anomaly](docs/screenshots/evidence.png) |
-| One scope drives the timeline, filters and results. | Every finding opens its raw line, fields, detector evidence and related anomalies. |
+| ![Anomalies over time, with the incidents they form listed below](docs/screenshots/investigation.png) | ![Evidence drawer with the raw log of an anomaly](docs/screenshots/evidence.png) |
+| Anomalies become incidents; one scope drives the chart, filters and list. | Every finding opens its raw line, fields, detector evidence and related anomalies. |
 | **Data quality** | **Pipeline & jobs** |
 | ![Data quality score, checks and hourly coverage](docs/screenshots/quality.png) | ![Data flow, job grid and job details](docs/screenshots/pipeline.png) |
-| Five checks with observed values and expectations; empty hours in red. | One square per run; select one to see its details and run it again. |
+| Five checks with observed values and expectations; empty hours outlined. | One square per run; select one to see its details and run it again. |
 | **Schedules** | **Sign-in** |
-| ![Schedules page with the add form](docs/screenshots/schedules.png) | ![Sign-in page with staff and administrator portals](docs/screenshots/sign-in.png) |
-| Recurring detector runs and imports, run by the worker. | Staff and administrator portals, sign-up and password reset. |
+| ![Schedules page with the add form](docs/screenshots/schedules.png) | ![Sign-in page: username, password and the administrator option](docs/screenshots/sign-in.png) |
+| Recurring detector runs and imports, run by the worker. | One column; the administrator portal is a second button, not a tab. |
 | **Project workspace** | **Code** |
 | ![Project workspace: log levels over time, loss by epoch and a terminal](docs/screenshots/project.png) | ![Code view: train.py in the editor above a terminal](docs/screenshots/code.png) |
 | Follow `train.log` while it is written; the loss chart reads `metrics.csv`. | Split editor with Ruff and Pyright diagnostics, run and track a file. |
@@ -177,6 +180,13 @@ md5sum data/raw/BGL.zip                   # macOS: md5 data/raw/BGL.zip
 
 The checksum must be `4452953c470f2d95fcb32d5f6e733f7a`.
 
+Optional, for the **Analyse a data folder** demonstration: build the six sample folders. It downloads the
+remaining Loghub archives (about 9 MB) and checks each one against its published MD5.
+
+```bash
+python -m scripts.run.demo_folders
+```
+
 ### 3. Start the demonstration
 
 Start Docker, activate the environment and run:
@@ -185,11 +195,11 @@ Start Docker, activate the environment and run:
 python -m scripts.run.demo
 ```
 
-Keep this terminal open while you use the app. The first run takes one to two minutes: it starts MySQL 8.4
-in a container on `127.0.0.1:3308`, creates the tables, creates two accounts, imports the first 60,000 lines
-of BGL, runs the rule and Isolation Forest detectors, trains the Window LR model, imports ten days of
+Keep this terminal open while you use the app. The first run takes about eight minutes: it starts MySQL
+8.4 in a container on `127.0.0.1:3308`, creates the tables, creates two accounts, imports the first 60,000
+lines of BGL, runs the rule and Isolation Forest detectors, trains the Window LR model, imports ten days of
 September 2005 that the model never saw and scores both datasets with it, then opens the app in your
-browser (about six minutes in all). Later runs only
+browser. Each step runs once, and an interrupted run continues where it stopped. Later runs only
 start the container and the app. Every run also starts two workers in the background: the **job worker**
 (detector runs and schedules, log in `.local/demo/worker.log`) and the **ingestion worker** (uploaded files, log
 in `.local/demo/ingestion.log`), so uploads, reruns and schedules complete on their own.
@@ -450,8 +460,15 @@ In the Java formats (Hadoop, Spark, Zookeeper) a stack-trace line (`\tat ...`, `
 below a log line is kept as its own event with that line's time, host and level; an import batch never ends
 inside a stack trace.
 
-Ready-made demo folders, cut from public Loghub data (archives checked against the Zenodo MD5 checksums), are in
-`data/demo/` (not in Git); `data/demo/README.txt` lists their sources:
+Ready-made demo folders, cut from public Loghub data (archives checked against the Zenodo MD5 checksums),
+live in `data/demo/`. They are research data, so Git does not carry them; build them once with
+
+```bash
+python -m scripts.run.demo_folders
+```
+
+which downloads what is missing, checks every archive against its published MD5 and cuts the same slices
+every time. `python -m scripts.run.demo_folders --check` reports what is already there.
 
 | Folder | Content | Time to analyse |
 | --- | --- | --- |

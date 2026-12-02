@@ -315,7 +315,14 @@ Khoảng cách cho phép là 5 phút đến 7 ngày. Worker nền sẽ tự xế
   BGL, HDFS, Thunderbird, Spark, Zookeeper, Hadoop, OpenStack, Apache, HPC, Windows), tạo bộ dữ liệu, nhập
   từng tệp, chạy detector, rồi hiện nút mở trang Điều tra.
 
-  Các thư mục có sẵn trong `data/demo/`:
+  Thư mục mẫu nằm trong `data/demo/`. Đây là dữ liệu nghiên cứu nên không nằm trong Git; dựng một lần
+  bằng lệnh dưới đây (tải khoảng 9 MB còn thiếu, kiểm tra mã MD5 của từng kho):
+
+  ```bash
+  .venv/bin/python -m scripts.run.demo_folders
+  ```
+
+  Sáu thư mục dựng được:
 
   | Thư mục | Nội dung | Thời gian |
   | --- | --- | --- |

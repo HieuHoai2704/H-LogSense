@@ -328,6 +328,8 @@ Bộ **BGL demo** nằm trong khoảng huấn luyện, nên F1 = 1,0 trên đó 
 | **D** | 1 phút | Đổi sang bộ kiểm tra 09/2005: cảnh báo biến mất, số liệu thật |
 | **E** | 1 phút | Phân tích thư mục `data/demo/HDFS-hadoop` ngay tại chỗ (5 giây) |
 
+Phần E cần thư mục mẫu. Dựng một lần bằng `python -m scripts.run.demo_folders` (tải ~9 MB).
+
 > Khi demo tránh thư mục `Apache-web-server`: log trải 264 ngày nên ra 101 sự cố rời rạc, nhìn rối.
 
 ---
