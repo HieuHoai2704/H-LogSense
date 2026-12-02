@@ -87,6 +87,10 @@ Cài dự án cùng công cụ kiểm thử:
 
 Trên Windows thay `.venv/bin/python` bằng `.venv\Scripts\python`.
 
+> Mọi lệnh trong tệp này đều viết đủ đường dẫn `.venv/bin/python`, nên chạy được ngay mà không cần
+> "kích hoạt môi trường". Nếu gõ `python` mà máy báo `command not found: python` thì đó là lý do:
+> hãy dùng `.venv/bin/python`.
+
 ---
 
 ## Slide 6 — Cài đặt, bước 3/3: tải dữ liệu
@@ -389,6 +393,7 @@ Chạy đủ bộ:
 
 | Hiện tượng | Cách sửa |
 | --- | --- |
+| `command not found: python` | Dùng `.venv/bin/python` thay cho `python` |
 | `docker: command not found` | `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"` |
 | "Tài khoản cần cơ sở dữ liệu MySQL" | Bật Docker Desktop rồi chạy lại lệnh demo |
 | Sai mật khẩu | `python -m scripts.run.demo reset-password staff` |

@@ -168,6 +168,10 @@ source .venv/bin/activate                 # Windows: .venv\Scripts\activate
 python -m pip install -e ".[dev,qa]"
 ```
 
+Every `python` below is the one in `.venv`. If a shell answers `command not found: python`, the
+environment is not active in it: run the `activate` line again, or write the path instead —
+`.venv/bin/python -m ...` (Windows: `.venv\Scripts\python -m ...`).
+
 Download the BGL archive from Zenodo (record 8196385) and check it:
 
 ```bash
@@ -461,7 +465,8 @@ below a log line is kept as its own event with that line's time, host and level;
 inside a stack trace.
 
 Ready-made demo folders, cut from public Loghub data (archives checked against the Zenodo MD5 checksums),
-live in `data/demo/`. They are research data, so Git does not carry them; build them once with
+live in `data/demo/`. They are research data, so Git does not carry them; build them once with the
+environment active:
 
 ```bash
 python -m scripts.run.demo_folders
@@ -568,6 +573,7 @@ A suggested order for presenting the project:
 
 | Problem | What to do |
 | --- | --- |
+| `command not found: python` | The environment is not active in that shell: run `activate` again, or use `.venv/bin/python` |
 | `docker: command not found` on macOS | Start Docker Desktop, then `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"` |
 | The demo says `data/raw/BGL.zip` is missing | Download it as in [Quick start](#2-install-once); without it the demo dataset is empty |
 | Jobs stay **Queued** | The worker is not running. Use the demo command, or run `python -m scripts.run.worker` with the same `DATABASE_URL` |

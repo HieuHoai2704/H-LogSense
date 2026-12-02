@@ -64,6 +64,10 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,qa]"
 ```
 
+> Tài liệu này luôn viết đủ đường dẫn `.venv/bin/python`, nên lệnh chạy được ngay mà không cần "kích hoạt
+> môi trường". Nếu gõ `python` mà máy báo `command not found: python` thì đó chính là lý do. Trên Windows
+> thay `.venv/bin/python` bằng `.venv\Scripts\python`.
+
 ```bash
 curl -L -o data/raw/BGL.zip https://zenodo.org/api/records/8196385/files/BGL.zip/content
 ```
@@ -780,6 +784,7 @@ Phần này liệt kê thẳng những chỗ chưa làm được, để không a
 
 | Hiện tượng | Nguyên nhân và cách sửa |
 | --- | --- |
+| `command not found: python` | Chưa kích hoạt môi trường. Dùng `.venv/bin/python` thay cho `python` |
 | `docker: command not found` | Chạy `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"` |
 | App báo "Tài khoản cần cơ sở dữ liệu MySQL" | Docker Desktop chưa bật, hoặc container đã dừng. Chạy lại lệnh demo |
 | Đăng nhập sai mật khẩu | Dùng `reset-password` ở [mục 3](#3-tài-khoản-và-đăng-nhập) |
